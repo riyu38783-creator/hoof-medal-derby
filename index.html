@@ -1023,6 +1023,8 @@ button:disabled{box-shadow:none}
 #ik .stable-data.user-skin-red .record-list .rr>.hn{justify-content:flex-start}#ik .stable-data.user-skin-red .record-list .rr>.num{justify-content:flex-end;padding-right:10px}
 #ik .stable-data.user-skin-red .record-list .rr>.gi-win{background:#ffd76a99}
 #ik .stable-data.user-skin-red .record-list .rr.on{background:#ffffff70;box-shadow:inset 0 0 0 2px #68bf91}#ik .stable-data.user-skin-red .record-list .rr[data-hsel]{cursor:pointer}
+/* 出馬表：同じレースにほかの馬が登録済みなら「締切」（赤、押せない） */
+#ik .ebtn.shime,.ebtn.shime{background:linear-gradient(#d23040,#8a0f1c)!important;color:#ffe3e3!important;box-shadow:none!important;opacity:1}
 </style>
 
 
@@ -2572,7 +2574,7 @@ function autoTrain(){return;
     if(T&&S.medals>=T[1]+20)applyTrain(h,T)});
 }
 const ageAt=(h,rn)=>h.age+yearOf(rn)-yearOf(S.rn);
-function canEnter(h,rn){const r=raceOf(rn);return eligible({...h,age:ageAt(h,rn)},r)&&rn-h.last>=3&&S.entries.filter(e=>e.rn===rn).length<3}
+function canEnter(h,rn){const r=raceOf(rn);return eligible({...h,age:ageAt(h,rn)},r)&&rn-h.last>=3&&!S.entries.some(e=>e.rn===rn)}
 function enter(id,rn){
   const h=H(id);if(!h)return;
   const ex=S.entries.find(e=>e.hid===id);
@@ -2696,6 +2698,7 @@ const EK=[1,2,3,4,5,6];
 const gcol=g=>g==='GI'?'#d0102a':g==='GII'?'#1a4ad0':g==='GIII'?'#108a40':'#a06000';
 function entSt(h,rn){const r=raceOf(rn),en=S.entries.find(e=>e.hid===h.id);
   if(en&&en.rn===rn)return ['done','登録済',en.jk||''];
+  if(S.entries.some(e=>e.rn===rn&&e.hid!==h.id))return ['shime','締切'];   // 1レースに出せるのは1頭だけ。ほかの馬が登録済みなら締切（2026-12-18 ユーザー指定）
   if(inField(h))return ['ng','出走待ち'];
   if(en)return ['ng','―'];
   if(canEnter(h,rn))return ['ok','出馬可能'];
@@ -2728,7 +2731,7 @@ function entryGrid(){const ms=mine();
 function raceCards(h){
   return [1,2,3,4,5].map(k=>{const rn=S.rn+k,r=raceOf(rn),en=h&&S.entries.find(e=>e.hid===h.id);
     const st=!h?'ng':en&&en.rn===rn?'done':en?'ng':canEnter(h,rn)?'ok':'ng';
-    const why=!h?'馬なし':st==='done'?'登録済':st==='ok'?'登録':en?'他に登録済':!eligible(h,r)?'条件不合':rn-h.last<3?'休養中':'満員';
+    const why=!h?'馬なし':st==='done'?'登録済':st==='ok'?'登録':S.entries.some(e=>e.rn===rn)?'締切':en?'他に登録済':!eligible(h,r)?'条件不合':rn-h.last<3?'休養中':'満員';
     return `<div><div class="rcard"><div class="rn" style="color:${r.grade==='GI'?'#c00':r.grade==='OPEN'?'#a60':'#1a4a9a'}">${esc(r.name)}</div><span class="grade g-${r.grade}" style="margin:0;color:#fff">${r.grade}</span><br>${r.dist}m ${r.dir}<br>1着 ${r.prize[0]}<br>2着 ${r.prize[1]}<br><span class="cond">出走条件</span><br>${r.cond||'なし'}<br><span class="cond">賞金制限</span><br>${r.minE?r.minE+'以上':'なし'}<br><small>あと${k}R</small></div>
       <button class="rbtn ${st}" ${st==='ok'||st==='done'?`data-ent="${rn}"`:'disabled'}>${why}</button></div>`}).join('');
 }
