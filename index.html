@@ -1501,15 +1501,16 @@ function forecast(){
     c.push(pick(['チャンス','連下には','力出せる','変わり身注','好位から','叩き良化','状態平行','上積みあり']));
     return pick(c)});
 }
-// 自馬が出るレースの人気。OPEN・GIII・GII・GI は POP_LINE（自馬の能力で目安の人気まで上げる。GI も同じにした 2026-12-18 ユーザー指定）
+// 自馬が出るレースの人気。popLine（自馬の能力と1着賞金で目安の人気まで上げる）
 // どちらも CPU馬の能力を少しずつ上下させてオッズを計算し直す
-const POP_LINE={OPEN:[40,18],GIII:[47,25],GII:[55,33],GI:[62,40]};   // [この能力で1番人気, この能力で3番人気]
+// 1番人気になる能力の目安は1着賞金で決める（60枚→40・100枚→47・200枚→57・300枚→63・500枚→71・1000枚→81）。3番人気はそれより22低い
+const popLine=r=>{const f=Math.min(85,30+10*Math.log2(Math.max(30,r.prize[0])/30));return [f,f-22]};
 function tuneFav(){
   const r=field.race;if(r.special)return;
   const mine=field.runners.map((x,i)=>i).filter(i=>field.runners[i].pid!=null);if(!mine.length)return;
-  // OPEN・GIII・GII は自馬の能力（SPEED の表示値）で人気の目安を決める。GII なら 55 で1番人気・33 で3番人気くらい（2026-12-18 ユーザー指定）
-  const line=POP_LINE[r.grade];if(line){
-    const a=Math.max(...mine.map(i=>{const h=rh(field.runners[i]);return h?h.spd*abilityFactor(h):0}));
+  // 自馬の能力（距離に合わせて SPEED とスタミナを混ぜた値×調子）で人気の目安を決める。賞金が大きいほど厳しい（2026-12-18 ユーザー指定）
+  const line=popLine(r),w=clamp(.2+(r.dist-1200)/1800*.4,.15,.65);{
+    const a=Math.max(...mine.map(i=>{const h=rh(field.runners[i]);return h?(h.spd*(1-w)+h.sta*w)*abilityFactor(h):0}));
     const target=Math.max(1,Math.round(1+(line[0]-a)*2/(line[0]-line[1])));
     for(let k=0;k<20&&!mine.some(i=>field.pop[i]<=target);k++){
       field.runners.forEach((c,i)=>{if(c.cpu&&field.pop[i]>=target&&mine.every(m=>field.pop[i]<field.pop[m])){c.spd=clamp(c.spd-4,15,100);c.sta=clamp(c.sta-4,15,100)}});
