@@ -1,0 +1,40 @@
+{
+  "files": [
+    {
+      "name": "paddock_bg.png",
+      "w": 640,
+      "h": 360,
+      "how": "imagegen: original bright semi-realistic arcade paddock background; resized to exact dimensions"
+    },
+    {
+      "name": "horse_walk_0.png",
+      "w": 360,
+      "h": 270,
+      "how": "imagegen: original transparent chestnut horse and groom walk cycle, frame 0"
+    },
+    {
+      "name": "horse_walk_1.png",
+      "w": 360,
+      "h": 270,
+      "how": "imagegen: original transparent chestnut horse and groom walk cycle, frame 1"
+    },
+    {
+      "name": "horse_walk_2.png",
+      "w": 360,
+      "h": 270,
+      "how": "imagegen: original transparent chestnut horse and groom walk cycle, frame 2"
+    },
+    {
+      "name": "horse_walk_3.png",
+      "w": 360,
+      "h": 270,
+      "how": "imagegen: original transparent chestnut horse and groom walk cycle, frame 3"
+    },
+    {
+      "name": "bet_base_v1.png",
+      "w": 1280,
+      "h": 720,
+      "how": "imagegen: original text-free glossy navy-and-gold arcade horse-race betting UI base; Pillow fitted to exact opaque dimensions"
+    }
+  ]
+}
