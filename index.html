@@ -3134,6 +3134,7 @@ function boot(d){
     }
     if(S.market.some(id=>!S.horses.find(h=>h.id===id)?.fixedName)){newMarket();save()}   // 架空の馬が並んでいたらリストの馬に入れ替える
     applyFixedPrices();
+    if(S.yOff>0){const n=S.yOff;S.yOff=0;for(let i=0;i<n;i++)newYear();save()}   // 年を数えなかった版の分を取り戻す（年をまたいだら1歳足す）
     let away=[];if(SHARED&&okF&&field.g!=null&&field.g<shTarget()){away=catchUp();if(away.length)setTimeout(()=>{modal(`<h2>留守中のレース結果</h2><p>${away.map(esc).join('<br>')}</p><button class="gold" id="no" style="width:100%;margin-top:8px">OK</button>`);$('no').onclick=closeModal;$('ov').onclick=closeModal},400)}
     if(S.phase==='result'&&okF){slotStart=performance.now()-SLOT*1000;nextSlot()}
     else if(!okF){field=null;S.phase='bet';slotStart=performance.now();buildField();save();render()}
