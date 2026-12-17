@@ -1220,7 +1220,7 @@ function raceOf(rn){
   return {...event,mon:normal.mon,grade:'GI',cond:event.id==='young-classic'?'3歳':'',minE:0,special:event.id,season:slot.year,
     prize:[slot.first??event.prize[0],event.prize[1],0]};
 }
-// S.yOff：留守の間に暦が年をまたいだ数。その分は年を数えない（留守で馬が年を取らない。2026-12-18 ユーザー指定）
+// S.yOff：一時期、留守中に年をまたいでも年を数えなかった名残（その間に付いた値を保つため残す）
 const yearOf=rn=>Math.floor(baseRaceNumber(rn)/CAL.length)+1-(S?.yOff||0);
 const racePositionLabel=rn=>raceOf(rn).special?'特別競走':`第${baseRaceNumber(rn)%CAL.length+1}R`;
 function specialEligible(h,id,year){
@@ -1554,10 +1554,10 @@ function tuneFixedOdds(fx){
   field.runners.forEach((x,i)=>{[x.spd,x.sta]=best.ab[i]});computeOdds();   // 入らなかったときは一番近かった強さに戻す
 }
 // 育成の暦を共通レースに合わせる（2026-12-18 ユーザー指定）。暦の位置が共通レース g と同じになるまで進める。
-// 出走登録がある回では止まる（登録したレースは飛ばさない）。特別競走の回も通り過ぎる。月だけ合わせ、年は進めない（S.yOff）。
+// 出走登録がある回では止まる（登録したレースは飛ばさない）。特別競走の回も通り過ぎる。年をまたいだら1年進める（2026-12-18 ユーザー指定）。
 function alignCal(g){const L=CAL.length,want=(g%L+L)%L;
   for(let n=0;n<L&&(baseRaceNumber(S.rn)%L+L)%L!==want&&!S.entries.some(e=>e.rn===S.rn);n++){
-    const py=yearOf(S.rn);S.rn++;S.trained={};if(yearOf(S.rn)>py)S.yOff=(S.yOff||0)+1;   // 留守中に年をまたいでも年は進めない
+    const py=yearOf(S.rn);S.rn++;S.trained={};if(yearOf(S.rn)>py)newYear();   // 抜けた月より前の月に戻ったら（年をまたいだら）1歳足す。進むのは最大1年
     mine().forEach(h=>{h.cmod=(h.cmod||0)*.4;h.cond=clamp(condWave(h,S.rn)+h.cmod,0,100);if(h.wt!=null)h.wt+=h.wt<h.iw+10?1.5:0})}
 }
 function buildField(){
