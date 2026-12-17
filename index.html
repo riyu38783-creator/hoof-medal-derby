@@ -1309,7 +1309,7 @@ function newHorse(o){
 }
 function pickSire(){const w=S.sires.map(s=>1+s.ey/40);let t=Math.random()*w.reduce((a,b)=>a+b,0);for(let j=0;j<w.length;j++){t-=w[j];if(t<=0)return S.sires[j]}return S.sires[0]}
 const sireOf=h=>S.sires.find(s=>s.id===h.sire);
-function eligible(h,r){if(h.retired||h.age<2)return false;if(h.owner==='p'&&h.earn<(r.minE||0))return false;if(r.special&&h.owner==='p'&&!specialEligible(h,r.special,r.season))return false;const m=r.cond.match(/(\d)歳/),up=r.cond.includes('上');if(m&&(up?h.age<+m[1]:h.age!==+m[1]))return false;if(r.cond.includes('牝')&&h.sex!=='牝')return false;if(r.cond.includes('牡')&&h.sex!=='牡')return false;return true}
+function eligible(h,r){if(h.retired||h.age<2)return false;if(h.owner==='p'&&h.earn<(r.minE||0))return false;if(r.special&&h.owner==='p'&&!specialEligible(h,r.special,r.season))return false;const m=r.cond.match(/(\d)(?:歳|上)/),up=r.cond.includes('上');if(m&&(up?h.age<+m[1]:h.age!==+m[1]))return false;if(r.cond.includes('牝')&&h.sex!=='牝')return false;if(r.cond.includes('牡')&&h.sex!=='牡')return false;return true}
 const CPER=8;  // 調子の波：8レースで1周（上がる→MAX→下がる）
 function condWave(h,rn){if(h.cph==null)h.cph=RI(0,CPER-1);const k=((rn+h.cph)%CPER+CPER)%CPER;
   return [15,35,55,75,92,100,70,40][k]}
@@ -1501,21 +1501,32 @@ function forecast(){
     c.push(pick(['チャンス','連下には','力出せる','変わり身注','好位から','叩き良化','状態平行','上積みあり']));
     return pick(c)});
 }
-// 自馬が出るレースで自馬が1番人気になる割合の目安（G3 3割・G2 5割・1着500枚以下のG1 7割）
-// 抽選で「1番人気にする／しない」を決め、CPU馬の能力を少しずつ上下させてオッズを計算し直す
-const FAV_RATE={GIII:.3,GII:.5,GI:.7};
+// 自馬が出るレースの人気。OPEN・GIII・GII は POP_LINE（自馬の能力で目安の人気まで上げる）、1着500枚以下の GI は7割で1番人気
+// どちらも CPU馬の能力を少しずつ上下させてオッズを計算し直す
+const FAV_RATE={GI:.7};
+const POP_LINE={OPEN:[40,18],GIII:[47,25],GII:[55,33]};   // [この能力で1番人気, この能力で3番人気]
 function tuneFav(){
-  const r=field.race,p=FAV_RATE[r.grade];if(p==null||r.special||r.prize[0]>500)return;
+  const r=field.race;if(r.special)return;
   const mine=field.runners.map((x,i)=>i).filter(i=>field.runners[i].pid!=null);if(!mine.length)return;
+  // OPEN・GIII・GII は自馬の能力（SPEED の表示値）で人気の目安を決める。GII なら 55 で1番人気・33 で3番人気くらい（2026-12-18 ユーザー指定）
+  const line=POP_LINE[r.grade];if(line){
+    const a=Math.max(...mine.map(i=>{const h=rh(field.runners[i]);return h?h.spd*abilityFactor(h):0}));
+    const target=Math.max(1,Math.round(1+(line[0]-a)*2/(line[0]-line[1])));
+    for(let k=0;k<20&&!mine.some(i=>field.pop[i]<=target);k++){
+      field.runners.forEach((c,i)=>{if(c.cpu&&field.pop[i]>=target&&mine.every(m=>field.pop[i]<field.pop[m])){c.spd=clamp(c.spd-4,15,100);c.sta=clamp(c.sta-4,15,100)}});
+      computeOdds()}
+    // 人気の割にオッズが高すぎないよう、目安（1番人気 4.5倍・2番人気 6.5倍・3番人気 8.5倍…）まで前の馬を少し弱める
+    const cap=2.5+2*target,best=()=>Math.min(...mine.map(i=>field.win[i]));
+    for(let k=0;k<20&&best()>cap;k++){const top=Math.min(...mine.map(i=>field.pop[i]));
+      field.runners.forEach((c,i)=>{if(c.cpu&&field.pop[i]<top){c.spd=clamp(c.spd-2,15,100);c.sta=clamp(c.sta-2,15,100)}});
+      computeOdds()}
+    return}
+  const p=FAV_RATE[r.grade];if(p==null||r.prize[0]>500)return;
   const want=Math.random()<p,isFav=()=>mine.some(i=>field.pop[i]===1);
   for(let k=0;k<14&&isFav()!==want;k++){
     const cpu=field.runners.map((x,i)=>i).filter(i=>field.runners[i].cpu);if(!cpu.length)return;
     if(want){cpu.filter(i=>mine.every(m=>field.pop[i]<field.pop[m])).forEach(i=>{const c=field.runners[i];c.spd=clamp(c.spd-4,15,100);c.sta=clamp(c.sta-4,15,100)})}
     else{const i=cpu.reduce((a,b)=>field.pop[a]<field.pop[b]?a:b),c=field.runners[i];c.spd=clamp(c.spd+3,15,100);c.sta=clamp(c.sta+3,15,100)}
-    computeOdds()}
-  // GII は1番人気にならない回でも自馬を3番人気以内にする（2026-12-18 ユーザー指定）
-  if(r.grade==='GII')for(let k=0;k<14&&!mine.some(i=>field.pop[i]<=3);k++){
-    field.runners.forEach((c,i)=>{if(c.cpu&&field.pop[i]>1&&mine.every(m=>field.pop[i]<field.pop[m])){c.spd=clamp(c.spd-4,15,100);c.sta=clamp(c.sta-4,15,100)}});
     computeOdds()}
 }
 // 固定出走馬（固定出走馬.js の FIXED_RUNNERS）。指定レースに必ず出し、単勝オッズが範囲に入るまで強さを調整する
@@ -1561,7 +1572,7 @@ function buildField0(shr){
   // 実際の着順で強さを付ける（出走する実在馬の平均は0になるよう調整＝場のレベルは変えない）
   reals.forEach(x=>{const f=x.fin;x.bo=(f===1?9:f===2?6:f===3?4:f<=5?1:f<=9?-2:-5)+Math.min(4,x.gw)});{const mb=reals.length?reals.reduce((a,x)=>a+x.bo,0)/reals.length:0;reals.forEach(x=>x.bo-=mb)}
   while(runners.length<FIELD[r.grade]){const rl=reals.shift();const m=CPU_MU[r.grade]-(/^2歳/.test(r.cond)?12:/^3歳/.test(r.cond)?4:0);const sire=pickSire();
-    runners.push({cpu:1,name:rl?rl.nm:horseName(),sex:rl?(rl.sex==='牝'?'牝':'牡'):r.cond.includes('牝')?'牝':r.cond.includes('牡')?'牡':Math.random()<.6?'牡':'牝',age:(m=>m?(r.cond.includes('上')?RI(+m[1],6):+m[1]):RI(3,6))(r.cond.match(/(\d)歳/)),
+    runners.push({cpu:1,name:rl?rl.nm:horseName(),sex:rl?(rl.sex==='牝'?'牝':'牡'):r.cond.includes('牝')?'牝':r.cond.includes('牡')?'牡':Math.random()<.6?'牡':'牝',age:(m=>m?(r.cond.includes('上')?RI(+m[1],6):+m[1]):RI(3,6))(r.cond.match(/(\d)(?:歳|上)/)),
       spd:clamp(m+R(-8,8)-clamp((r.dist-2000)/120,-4,6),15,100),sta:clamp(m+clamp((r.dist-2000)/50,-12,22)+R(-10,10),15,100),cond:R(45,85),b:R(0,20),g:R(0,20),style:pick(STYLES),sire:sire.id,jk:(f=>f.length?pick(f):pick(JOCK))(JOCK.filter(n=>!runners.some(y=>y.jk===n))),form:[]});const c=runners[runners.length-1];if(rl){const bo=rl.bo;c.spd=clamp(c.spd+bo,15,100);c.sta=clamp(c.sta+bo,15,100);c.style=rl.st;c.real=1;c.yr=rl.yr;c.rf=rl.form}const q=(c.spd+c.sta)/2-m;c.form=Array.from({length:RI(0,5)},()=>clamp(Math.round(R(1,10)-q/4),1,8))}
   runners.sort(()=>Math.random()-.5);
   field={rn,race:r,runners};computeOdds();tuneFav();applyFixedRunners();
@@ -2708,7 +2719,7 @@ function entSt(h,rn){const r=raceOf(rn),en=S.entries.find(e=>e.hid===h.id);
   if(canEnter(h,rn))return ['ok','出馬可能'];
   return ['ng',!eligible({...h,age:ageAt(h,rn)},r)?'条件不合':rn-h.last<3?'休養中':'満員']}
 const entBtn=(h,rn,big)=>{const [st,t,jk]=entSt(h,rn);
-  return `<button class="ebtn ${st}${big?' big':''}" ${st==='ok'||st==='done'?`data-ent2="${h.id}:${rn}"`:'disabled'}>${big&&st==='done'?`<em>${esc(jk||'騎手未定')}</em>`:''}${t}${!big&&st==='done'&&jk?`<small>${esc(jk)}</small>`:''}</button>`};
+  return `<button class="ebtn ${st}${big?' big':''}" ${st==='ok'||st==='done'?`data-ent2="${h.id}:${rn}"`:'disabled'}>${t}</button>`};
 function entryBoard(){
   const h=selH();
   const cards=EK.map(k=>{const rn=S.rn+k,r=raceOf(rn);
