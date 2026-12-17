@@ -1513,6 +1513,10 @@ function tuneFav(){
     if(want){cpu.filter(i=>mine.every(m=>field.pop[i]<field.pop[m])).forEach(i=>{const c=field.runners[i];c.spd=clamp(c.spd-4,15,100);c.sta=clamp(c.sta-4,15,100)})}
     else{const i=cpu.reduce((a,b)=>field.pop[a]<field.pop[b]?a:b),c=field.runners[i];c.spd=clamp(c.spd+3,15,100);c.sta=clamp(c.sta+3,15,100)}
     computeOdds()}
+  // GII は1番人気にならない回でも自馬を3番人気以内にする（2026-12-18 ユーザー指定）
+  if(r.grade==='GII')for(let k=0;k<14&&!mine.some(i=>field.pop[i]<=3);k++){
+    field.runners.forEach((c,i)=>{if(c.cpu&&field.pop[i]>1&&mine.every(m=>field.pop[i]<field.pop[m])){c.spd=clamp(c.spd-4,15,100);c.sta=clamp(c.sta-4,15,100)}});
+    computeOdds()}
 }
 // 固定出走馬（固定出走馬.js の FIXED_RUNNERS）。指定レースに必ず出し、単勝オッズが範囲に入るまで強さを調整する
 function applyFixedRunners(){
