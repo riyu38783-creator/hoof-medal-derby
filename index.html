@@ -1079,6 +1079,7 @@ function catchUp(){
     if(!need&&!done&&!pending)break;
     run=null;S.phase='result';nextSlot();slots--;
   }}finally{CATCHUP=false;run=null}
+  if(field?.shared&&S.phase==='bet'&&!S.bets.length){field.g=null;buildField();save()}   // 消化のあと、暦を今の共通レースに合わせ直す
   return out;
 }
 const refundBets=()=>{const t=(S.bets||[]).reduce((a,b)=>a+b.amt,0);S.medals+=t;S.spent-=t;S.bets=[]};
@@ -1551,9 +1552,17 @@ function tuneFixedOdds(fx){
     fx.forEach(o=>{const w=field.win[o.i];if(w>=o.lo&&w<=o.hi)return;const c=field.runners[o.i],t=(o.lo+o.hi)/2,d=clamp(Math.log(w/t)*4,-4,4);c.spd=clamp(c.spd+d,15,100);c.sta=clamp(c.sta+d,15,100)})}
   field.runners.forEach((x,i)=>{[x.spd,x.sta]=best.ab[i]});computeOdds();   // 入らなかったときは一番近かった強さに戻す
 }
+// 育成の暦を共通レースに合わせる（2026-12-18 ユーザー指定）。暦の位置が共通レース g と同じになるまで進める。
+// 出走登録がある回では止まる（登録したレースは飛ばさない）。特別競走の回も通り過ぎる。長く閉じていても進むのは1年未満。
+function alignCal(g){const L=CAL.length,want=(g%L+L)%L;
+  for(let n=0;n<L&&(baseRaceNumber(S.rn)%L+L)%L!==want&&!S.entries.some(e=>e.rn===S.rn);n++){
+    const py=yearOf(S.rn);S.rn++;S.trained={};if(yearOf(S.rn)>py)newYear();
+    mine().forEach(h=>{h.cmod=(h.cmod||0)*.4;h.cond=clamp(condWave(h,S.rn)+h.cmod,0,100);if(h.wt!=null)h.wt+=h.wt<h.iw+10?1.5:0})}
+}
 function buildField(){
   if(!SHARED)return buildField0();
-  const g=shTarget(),own=S.entries.some(e=>e.rn===S.rn);
+  const g=shTarget();if(field?.g!==g)alignCal(g);   // 同じ共通レースのまま暦だけ進んだとき（テスト用のすぐ発走など）は合わせない
+  const own=S.entries.some(e=>e.rn===S.rn);
   if(own)buildField0();else{seeded(Math.imul(g,2654435761)^0x5eed,()=>buildField0(CAL[(g%CAL.length+CAL.length)%CAL.length]));field.shared=1}
   field.g=g;shRetime();
   if(S.mktG!==g){newMarket();S.mktG=g}   // 購入馬は共通レースの番号ごとに入れ替え（開き直したときも）
