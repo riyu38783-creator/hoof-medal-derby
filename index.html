@@ -1220,7 +1220,8 @@ function raceOf(rn){
   return {...event,mon:normal.mon,grade:'GI',cond:event.id==='young-classic'?'3歳':'',minE:0,special:event.id,season:slot.year,
     prize:[slot.first??event.prize[0],event.prize[1],0]};
 }
-const yearOf=rn=>Math.floor(baseRaceNumber(rn)/CAL.length)+1;
+// S.yOff：留守の間に暦が年をまたいだ数。その分は年を数えない（留守で馬が年を取らない。2026-12-18 ユーザー指定）
+const yearOf=rn=>Math.floor(baseRaceNumber(rn)/CAL.length)+1-(S?.yOff||0);
 const racePositionLabel=rn=>raceOf(rn).special?'特別競走':`第${baseRaceNumber(rn)%CAL.length+1}R`;
 function specialEligible(h,id,year){
   const results=h.qualifyingWins||h.raceHistory||[];
@@ -1553,10 +1554,10 @@ function tuneFixedOdds(fx){
   field.runners.forEach((x,i)=>{[x.spd,x.sta]=best.ab[i]});computeOdds();   // 入らなかったときは一番近かった強さに戻す
 }
 // 育成の暦を共通レースに合わせる（2026-12-18 ユーザー指定）。暦の位置が共通レース g と同じになるまで進める。
-// 出走登録がある回では止まる（登録したレースは飛ばさない）。特別競走の回も通り過ぎる。長く閉じていても進むのは1年未満。
+// 出走登録がある回では止まる（登録したレースは飛ばさない）。特別競走の回も通り過ぎる。月だけ合わせ、年は進めない（S.yOff）。
 function alignCal(g){const L=CAL.length,want=(g%L+L)%L;
   for(let n=0;n<L&&(baseRaceNumber(S.rn)%L+L)%L!==want&&!S.entries.some(e=>e.rn===S.rn);n++){
-    const py=yearOf(S.rn);S.rn++;S.trained={};if(yearOf(S.rn)>py)newYear();
+    const py=yearOf(S.rn);S.rn++;S.trained={};if(yearOf(S.rn)>py)S.yOff=(S.yOff||0)+1;   // 留守中に年をまたいでも年は進めない
     mine().forEach(h=>{h.cmod=(h.cmod||0)*.4;h.cond=clamp(condWave(h,S.rn)+h.cmod,0,100);if(h.wt!=null)h.wt+=h.wt<h.iw+10?1.5:0})}
 }
 function buildField(){
@@ -3052,6 +3053,9 @@ $('scr').addEventListener('change',e=>{
 });
 function modal(h){$('modal').innerHTML=h;$('ov').hidden=false}
 function closeModal(){$('ov').hidden=true;$('ov').onclick=null}
+// バックグラウンドに回したときから留守として数える：隠れたら保存し、戻ったときに共通レースが進んでいたら開き直す（留守中の消化と暦合わせ）
+let hiddenAt=0;document.addEventListener('visibilitychange',()=>{if(!S)return;if(document.hidden){hiddenAt=Date.now();save();return}
+  if(SHARED&&hiddenAt&&Date.now()-hiddenAt>15000&&field?.g!=null&&field.g<shTarget())location.reload()});   // 15秒以内の切り替え（通知を見ただけ等）は開き直さない
 function save(){try{localStorage.setItem(KEY,JSON.stringify({S,field}))}catch(e){}}
 function setup(){
   const COLS=['アイウエオ','カキクケコ','サシスセソ','タチツテト','ナニヌネノ','ハヒフヘホ','マミムメモ','ヤ ユ ヨ','ラリルレロ','ワヲンー '];
