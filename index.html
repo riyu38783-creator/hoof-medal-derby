@@ -1025,6 +1025,8 @@ button:disabled{box-shadow:none}
 #ik .stable-data.user-skin-red .record-list .rr.on{background:#ffffff70;box-shadow:inset 0 0 0 2px #68bf91}#ik .stable-data.user-skin-red .record-list .rr[data-hsel]{cursor:pointer}
 /* 出馬表：同じレースにほかの馬が登録済みなら「締切」（赤、押せない） */
 #ik .ebtn.shime,.ebtn.shime{background:linear-gradient(#d23040,#8a0f1c)!important;color:#ffe3e3!important;box-shadow:none!important;opacity:1}
+/* コンディションが下り坂の馬は緑をほんの少し暗く（2026-12-18 ユーザー指定） */
+.gg.c.dn .gb i,.mb.c.dn i{filter:brightness(.86)}
 </style>
 
 
@@ -1508,9 +1510,9 @@ const popLine=r=>{const f=Math.min(85,30+10*Math.log2(Math.max(30,r.prize[0])/30
 function tuneFav(){
   const r=field.race;if(r.special)return;
   const mine=field.runners.map((x,i)=>i).filter(i=>field.runners[i].pid!=null);if(!mine.length)return;
-  // 自馬の能力（距離に合わせて SPEED とスタミナを混ぜた値×調子）で人気の目安を決める。賞金が大きいほど厳しい（2026-12-18 ユーザー指定）
-  const line=popLine(r),w=clamp(.2+(r.dist-1200)/1800*.4,.15,.65);{
-    const a=Math.max(...mine.map(i=>{const h=rh(field.runners[i]);return h?(h.spd*(1-w)+h.sta*w)*abilityFactor(h):0}));
+  // 自馬の能力（SPEED とスタミナの平均×調子）で人気の目安を決める。賞金が大きいほど厳しい（2026-12-18 ユーザー指定。距離には合わせない）
+  const line=popLine(r);{
+    const a=Math.max(...mine.map(i=>{const h=rh(field.runners[i]);return h?(h.spd+h.sta)/2*abilityFactor(h):0}));
     const target=Math.max(1,Math.round(1+(line[0]-a)*2/(line[0]-line[1])));
     for(let k=0;k<20&&!mine.some(i=>field.pop[i]<=target);k++){
       field.runners.forEach((c,i)=>{if(c.cpu&&field.pop[i]>=target&&mine.every(m=>field.pop[i]<field.pop[m])){c.spd=clamp(c.spd-4,15,100);c.sta=clamp(c.sta-4,15,100)}});
@@ -2856,7 +2858,7 @@ function renderIk(){
   const view=`<div class="pn view">${slope?slopePreview(slope):img(sub==='buy'?'arena_view':(mo>=10||mo<=2?'ranch_view_night':'ranch_view'),'class="v"')+`<div class="mon">${yearOf(S.rn)}年 ${mo}月</div>`}</div>`;
   const tr=h?condTrend(h):0;
   const info=h?`<div class="pn"><div class="hinfo"><div class="por">${img('horse_head')}</div>
-      <div class="gs">${gg('SPEED',h.spd*abilityFactor(h),'s',slopeGauge(slope,'spd',h))}${gg('STAMINA',h.sta*abilityFactor(h),'t',slopeGauge(slope,'sta',h))}${gg('CONDITION',condWidth(h.cond),'c',slopeGauge(slope,'cond'))}
+      <div class="gs">${gg('SPEED',h.spd*abilityFactor(h),'s',slopeGauge(slope,'spd',h))}${gg('STAMINA',h.sta*abilityFactor(h),'t',slopeGauge(slope,'sta',h))}${gg('CONDITION',condWidth(h.cond),tr<0?'c dn':'c',slopeGauge(slope,'cond'))}
       <div class="ped2">父 ${esc(sireOf(h)?.name||'-')}／<b>${h.type}</b>・<b>${aptOf(h)}</b>／${peakTxt(h)}／投資${h.cost||0}・獲得${h.earn}</div></div>
       <div style="text-align:center"><button data-retire="${h.id}">引退</button><div style="margin-top:3px;font-size:10px">1着・2着・3着・着外<br><b style="font-size:16px">${h.res.join('–')}–${Math.max(0,h.starts-h.res.reduce((a,b)=>a+b,0))}</b></div>
         <div class="wtbox"><span>体重増減</span><b>${h.wt!=null?Math.round(h.wt):'-'}<small>kg</small> ${h.wt!=null?((h.wt>=h.iw?'+':'')+Math.round(h.wt-h.iw)):''}<small>kg</small></b></div></div></div>
@@ -2911,11 +2913,11 @@ function renderIk(){
   }
   const rows=ms.map(x=>{
     const motion=slope?.horseId===x.id?slope:null;
-    return `<tr class="${x.id===ui.hid?'on':''}" data-hsel="${x.id}"><td>${esc(x.name)}</td><td>${x.sex}${x.age}</td><td class="num">${x.earn}</td><td>${mb(condWidth(x.cond),'c',slopeGauge(motion,'cond'))}</td><td>${mb(x.spd*abilityFactor(x),'s',slopeGauge(motion,'spd',x))}</td><td>${mb(x.sta*abilityFactor(x),'t',slopeGauge(motion,'sta',x))}</td><td style="font-size:11px">${x.pol||'バランス'}</td><td style="font-size:11px">${trStat(x)}</td></tr>`;
+    return `<tr class="${x.id===ui.hid?'on':''}" data-hsel="${x.id}"><td>${esc(x.name)}</td><td>${x.sex}${x.age}</td><td class="num">${x.earn}</td><td>${mb(condWidth(x.cond),condTrend(x)<0?'c dn':'c',slopeGauge(motion,'cond'))}</td><td>${mb(x.spd*abilityFactor(x),'s',slopeGauge(motion,'spd',x))}</td><td>${mb(x.sta*abilityFactor(x),'t',slopeGauge(motion,'sta',x))}</td><td style="font-size:11px">${x.pol||'バランス'}</td><td style="font-size:11px">${trStat(x)}</td></tr>`;
   }).join('')
     +Array.from({length:Math.max(0,MAXH-ms.length)},()=>`<tr class="nohorse"><td colspan="8">NO HORSE</td></tr>`).join('');
   const ent=sub==='entry';$('ik').classList.toggle('ent',ent);$('ik').classList.toggle('buy',sub==='buy');if(!ent)ui.jkp=null;
-  const hl=ent?`<div class="pn hl"><table><tr><th>馬名</th><th></th><th class="num">獲得賞金</th><th>コンディション</th></tr>${ms.map(x=>`<tr class="${x.id===ui.hid?'on':''}" data-hsel="${x.id}"><td>${esc(x.name)}</td><td>${x.sex}${x.age}</td><td class="num">${x.earn}</td><td>${x.age<2?'<b class="hous">デビュー前</b>':mb(condWidth(x.cond),'c')}</td></tr>`).join('')+Array.from({length:Math.max(0,MAXH-ms.length)},()=>`<tr class="nohorse"><td colspan="4">NO HORSE</td></tr>`).join('')}</table></div><div class="pn es">${entryGrid()}</div>`:null;
+  const hl=ent?`<div class="pn hl"><table><tr><th>馬名</th><th></th><th class="num">獲得賞金</th><th>コンディション</th></tr>${ms.map(x=>`<tr class="${x.id===ui.hid?'on':''}" data-hsel="${x.id}"><td>${esc(x.name)}</td><td>${x.sex}${x.age}</td><td class="num">${x.earn}</td><td>${x.age<2?'<b class="hous">デビュー前</b>':mb(condWidth(x.cond),condTrend(x)<0?'c dn':'c')}</td></tr>`).join('')+Array.from({length:Math.max(0,MAXH-ms.length)},()=>`<tr class="nohorse"><td colspan="4">NO HORSE</td></tr>`).join('')}</table></div><div class="pn es">${entryGrid()}</div>`:null;
   if(ent){$('ik').innerHTML=view+`<div class="pn rp">${rp}</div>`+info+hl;return}
   if(sub==='buy'){
     const horse=ui.buyComment==null?null:H(ui.buyComment);
