@@ -1501,10 +1501,9 @@ function forecast(){
     c.push(pick(['チャンス','連下には','力出せる','変わり身注','好位から','叩き良化','状態平行','上積みあり']));
     return pick(c)});
 }
-// 自馬が出るレースの人気。OPEN・GIII・GII は POP_LINE（自馬の能力で目安の人気まで上げる）、1着500枚以下の GI は7割で1番人気
+// 自馬が出るレースの人気。OPEN・GIII・GII・GI は POP_LINE（自馬の能力で目安の人気まで上げる。GI も同じにした 2026-12-18 ユーザー指定）
 // どちらも CPU馬の能力を少しずつ上下させてオッズを計算し直す
-const FAV_RATE={GI:.7};
-const POP_LINE={OPEN:[40,18],GIII:[47,25],GII:[55,33]};   // [この能力で1番人気, この能力で3番人気]
+const POP_LINE={OPEN:[40,18],GIII:[47,25],GII:[55,33],GI:[62,40]};   // [この能力で1番人気, この能力で3番人気]
 function tuneFav(){
   const r=field.race;if(r.special)return;
   const mine=field.runners.map((x,i)=>i).filter(i=>field.runners[i].pid!=null);if(!mine.length)return;
@@ -1521,13 +1520,6 @@ function tuneFav(){
       field.runners.forEach((c,i)=>{if(c.cpu&&field.pop[i]<top){c.spd=clamp(c.spd-2,15,100);c.sta=clamp(c.sta-2,15,100)}});
       computeOdds()}
     return}
-  const p=FAV_RATE[r.grade];if(p==null||r.prize[0]>500)return;
-  const want=Math.random()<p,isFav=()=>mine.some(i=>field.pop[i]===1);
-  for(let k=0;k<14&&isFav()!==want;k++){
-    const cpu=field.runners.map((x,i)=>i).filter(i=>field.runners[i].cpu);if(!cpu.length)return;
-    if(want){cpu.filter(i=>mine.every(m=>field.pop[i]<field.pop[m])).forEach(i=>{const c=field.runners[i];c.spd=clamp(c.spd-4,15,100);c.sta=clamp(c.sta-4,15,100)})}
-    else{const i=cpu.reduce((a,b)=>field.pop[a]<field.pop[b]?a:b),c=field.runners[i];c.spd=clamp(c.spd+3,15,100);c.sta=clamp(c.sta+3,15,100)}
-    computeOdds()}
 }
 // 固定出走馬（固定出走馬.js の FIXED_RUNNERS）。指定レースに必ず出し、単勝オッズが範囲に入るまで強さを調整する
 function applyFixedRunners(){
