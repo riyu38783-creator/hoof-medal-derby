@@ -1027,6 +1027,10 @@ button:disabled{box-shadow:none}
 #ik .ebtn.shime,.ebtn.shime{background:linear-gradient(#d23040,#8a0f1c)!important;color:#ffe3e3!important;box-shadow:none!important;opacity:1}
 /* コンディションが下り坂の馬は緑をほんの少し暗く（2026-12-18 ユーザー指定） */
 .gg.c.dn .gb i,.mb.c.dn i{filter:brightness(.86)}
+/* 調教：星の欄は最初から下に出しておき（灰色の星）、結果のときに点灯（2026-12-18 ユーザー指定） */
+.slope-score.always{animation:none}
+.slope-score.always.great{border-top-color:#b18b59;box-shadow:none;animation:training-great-in 0s var(--reveal) both}
+@keyframes training-great-in{to{border-top-color:#ffdd81;box-shadow:0 -2px 12px #ffc85866}}
 </style>
 
 
@@ -1043,6 +1047,7 @@ button:disabled{box-shadow:none}
 </div>
 
 <script src="固定出走馬.js"></script>
+<script src="レース設定.js"></script>
 <script>
 {
 const $=id=>document.getElementById(id);
@@ -1061,6 +1066,8 @@ const SLOT=BET_T+RACE_DUR+RESULT_T;
 const SHARED=true,SH_CYCLE=105,SH_EPOCH=Date.UTC(2026,0,1,0,0,0);
 const shStart=g=>SH_EPOCH+g*SH_CYCLE*1000+BET_T*1000;   // 共通レース g の発走時刻（Date.now 基準）
 const shTarget=()=>{const now=Date.now();let g=Math.floor((now-SH_EPOCH)/(SH_CYCLE*1000));if(now>=shStart(g)-2000)g++;return g};
+// 共通レース g が暦の何番目か。SH_OFF は富士Sを足したとき（2026-12-18）に、その時点のレースが変わらないよう合わせた値
+const SH_OFF=33,shIdx=g=>((g+SH_OFF)%CAL.length+CAL.length)%CAL.length;
 const shRetime=()=>{if(SHARED&&field?.g!=null)slotStart=performance.now()+(shStart(field.g)-BET_T*1000-Date.now())};
 function seeded(seed,fn){const orig=Math.random;let a=seed>>>0;Math.random=()=>{a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};try{return fn()}finally{Math.random=orig}}
 const fieldLbl=()=>field?.shared?`${field.race.mon}月 共通レース`:`${monthOf(field?field.rn:S.rn)}月 ${racePositionLabel(field?field.rn:S.rn)}`;
@@ -1101,7 +1108,7 @@ const CAL_SRC=[
  [9,'京成杯オータムH','GIII',1600,'右','3上'],[9,'オールカマー','GII',2200,'右','3上'],[9,'神戸新聞杯','GII',2000,'右','3歳'],[9,'札幌2歳S','GIII',1800,'右','2歳'],
  [9,'セントライト記念','GII',2200,'右','3歳'],[9,'ローズS','GII',2000,'右','3歳牝'],
  [10,'クイーンS','GIII',1800,'右','3歳牝'],[10,'デイリー杯2歳S','GII',1600,'右','2歳'],[10,'毎日王冠','GII',1800,'左','3上'],[10,'京都大賞典','GII',2400,'右','3上'],
- [10,'京都新聞杯','GII',2200,'右','3歳'],[10,'アイルランドT','OPEN',1600,'左','3上'],[10,'秋華賞','GI',2000,'右','3歳牝'],[10,'スワンS','GII',1400,'右','3上'],
+ [10,'京都新聞杯','GII',2200,'右','3歳'],[10,'アイルランドT','OPEN',1600,'左','3上'],[10,'秋華賞','GI',2000,'右','3歳牝'],[10,'富士S','GII',1600,'左','3上'],[10,'スワンS','GII',1400,'右','3上'],
  [11,'京王杯2歳S','GII',1400,'左','2歳'],[11,'天皇賞(秋)','GI',2000,'左','3上'],[11,'アルゼンチン共和国杯','GII',2500,'左','3上'],[11,'菊花賞','GI',3000,'右','3歳'],
  [11,'エリザベス女王杯','GI',2200,'右','3上牝'],[11,'東京スポーツ杯2歳S','GIII',1800,'左','2歳'],[11,'福島記念','GIII',1800,'右','3上'],[11,'マイルCS','GI',1600,'右','3上'],
  [11,'ジャパンC','GI',2400,'左','3上'],[11,'CBC賞','GII',1200,'左','3上'],
@@ -1122,8 +1129,13 @@ function prizeOf(name,grade,cond){const young=/^[23]歳/.test(cond);
   const listed=grade==='GI'?GI_PRIZES[name]:null;
   const w=listed?.[0]??(grade==='GI'?500:grade==='GII'?(young?150:200):grade==='GIII'?(cond.startsWith('2歳')?80:100):60);
   return [w,listed?.[1]??Math.round(w*.4/10)*10,0]}
-const CAL=CAL_SRC.map(([mon,name,grade,dist,dir,cond])=>({mon,name,grade,dist,dir,cond,prize:prizeOf(name,grade,cond),
-  minE:grade==='GI'?(BIG_GI.includes(name)?500:/^2歳/.test(cond)?0:/^3歳/.test(cond)?150:300):grade==='GII'&&!/^[23]歳/.test(cond)?50:0}));
+// レース設定.js（レース設定.html で作る）の賞金・出走条件・賞金制限で上書きする。空欄の項目は下の自動の値
+const RACE_CONDS=['2歳','2歳牝','2歳牡','3歳','3歳牝','3上','3上牝','4上'];
+const raceDefault=(name,grade,cond)=>({prize:prizeOf(name,grade,cond),
+  minE:grade==='GI'?(BIG_GI.includes(name)?500:/^2歳/.test(cond)?0:/^3歳/.test(cond)?150:300):grade==='GII'&&!/^[23]歳/.test(cond)?50:0});
+const CAL=CAL_SRC.map(([mon,name,grade,dist,dir,cond])=>{const o=(window.RACE_SETTINGS||{})[name]||{},n=v=>v!==''&&v!=null&&Number.isFinite(+v)&&+v>=0?Math.round(+v):null;
+  if(RACE_CONDS.includes(o.cond))cond=o.cond;const d=raceDefault(name,grade,cond);
+  return {mon,name,grade,dist,dir,cond,prize:[n(o.p1)??d.prize[0],n(o.p2)??d.prize[1],0],minE:n(o.minE)??d.minE}});
 
 const FIELD={OPEN:6,GIII:6,GII:7,GI:8};   // 出走頭数：G3・OPENは6頭、G2は7頭、G1は8頭
 const CPU_MU={OPEN:42,GIII:54,GII:63,GI:72};
@@ -1197,7 +1209,7 @@ let ui={mode:'ik',sub:'buy',hid:null,prev:null,buyComment:null,bt:'単複',pos:[
 // Original invitation series. Distances and prize tiers are drawn from the
 // reference notes, with our own events and qualification rules.
 const SPECIAL_EVENTS=[
-  {id:'spring-open',name:'龍龍開花記念',dist:2000,dir:'右',prize:[500,200,0],rule:'G3を1勝以上'},
+  {id:'spring-open',name:'龍龍開花記念',dist:2000,dir:'右',prize:[500,200,0],rule:'富士Sを勝利'},   // 2026-12-18 ユーザー指定で条件を富士S勝利に（前は G3 を1勝以上）
   {id:'young-classic',name:'GI Classic Turf',dist:2423,dir:'左',prize:[1000,300,0],rule:'3歳で重賞2勝'},
   {id:'green-mile',name:'Twinkle Cup',dist:1600,dir:'左',prize:[800,250,0],rule:'1600mの重賞2勝'},
   {id:'middle-distance',name:'Million Fever Cup',dist:2000,dir:'右',prize:[1200,400,0],rule:'2000mの重賞2勝'},
@@ -1231,7 +1243,7 @@ function specialEligible(h,id,year){
   const recent=(h.raceHistory||[]).slice(-5);
   const gi=new Set(h.gi||[]);
   switch(id){
-    case 'spring-open':return wins.some(r=>r.grade==='GIII');
+    case 'spring-open':return wins.some(r=>r.name==='富士S');
     case 'young-classic':return h.age===3&&wins.length>=2;
     case 'green-mile':return distanceWins(1600)>=2;
     case 'middle-distance':return distanceWins(2000)>=2;
@@ -1324,7 +1336,7 @@ const condWidth=value=>isMax({cond:value})?100:value;
 function peakLeft(h){return peakOf(h)-h.starts}
 
 function init(kan,stable){
-  S={v:4,kan,stable,medals:STARTING_MEDALS,medalBalance10000Applied:true,medalReset20261216:true,ibisCalendar:true,bp:0,tix:0,rn:0,nid:1,horses:[],sires:[],mares:[],entries:[],bets:[],trained:{},market:[],mktRn:-99,log:[],giWon:[],codes:[],bredYear:{},spent:0,won:0,prizeTot:0,trainTot:0,buyTot:0};
+  S={v:4,kan,stable,medals:STARTING_MEDALS,medalBalance10000Applied:true,medalReset20261216:true,ibisCalendar:true,fujiCalendar:true,bp:0,tix:0,rn:0,nid:1,horses:[],sires:[],mares:[],entries:[],bets:[],trained:{},market:[],mktRn:-99,log:[],giWon:[],codes:[],bredYear:{},spent:0,won:0,prizeTot:0,trainTot:0,buyTot:0};
   const SN=['グランドオーク','シルバーゲイル','アカツキノカゼ','ミラクルタイド','ストームクラウン','ハヤテオー','ブルーメテオ','ゴールドリーフ','サイレントロア','クリムゾンエース','ヤマトノツバサ','ノーザンベル'];
   SN.forEach((n,i)=>S.sires.push({id:'s'+i,name:n,owner:'c',cap:RI(72,96),fee:RI(10,40),ey:0,et:0,wins:0,hist:[]}));
   newMarket();addLog('厩舎を開業しました。まずは「購入」で馬を買いましょう。');
@@ -1556,7 +1568,7 @@ function tuneFixedOdds(fx){
 }
 // 育成の暦を共通レースに合わせる（2026-12-18 ユーザー指定）。暦の位置が共通レース g と同じになるまで進める。
 // 出走登録がある回では止まる（登録したレースは飛ばさない）。特別競走の回も通り過ぎる。年をまたいだら1年進める（2026-12-18 ユーザー指定）。
-function alignCal(g){const L=CAL.length,want=(g%L+L)%L;
+function alignCal(g){const L=CAL.length,want=shIdx(g);
   for(let n=0;n<L&&(baseRaceNumber(S.rn)%L+L)%L!==want&&!S.entries.some(e=>e.rn===S.rn);n++){
     const py=yearOf(S.rn);S.rn++;S.trained={};if(yearOf(S.rn)>py)newYear();   // 抜けた月より前の月に戻ったら（年をまたいだら）1歳足す。進むのは最大1年
     mine().forEach(h=>{h.cmod=(h.cmod||0)*.4;h.cond=clamp(condWave(h,S.rn)+h.cmod,0,100);if(h.wt!=null)h.wt+=h.wt<h.iw+10?1.5:0})}
@@ -1565,7 +1577,7 @@ function buildField(){
   if(!SHARED)return buildField0();
   const g=shTarget();if(field?.g!==g)alignCal(g);   // 同じ共通レースのまま暦だけ進んだとき（テスト用のすぐ発走など）は合わせない
   const own=S.entries.some(e=>e.rn===S.rn);
-  if(own)buildField0();else{seeded(Math.imul(g,2654435761)^0x5eed,()=>buildField0(CAL[(g%CAL.length+CAL.length)%CAL.length]));field.shared=1}
+  if(own)buildField0();else{seeded(Math.imul(g,2654435761)^0x5eed,()=>buildField0(CAL[shIdx(g)]));field.shared=1}
   field.g=g;shRetime();
   if(S.mktG!==g){newMarket();S.mktG=g}   // 購入馬は共通レースの番号ごとに入れ替え（開き直したときも）
 }
@@ -2210,7 +2222,7 @@ function newYear(){
   addLog(`${yearOf(S.rn)-1}年のリーディングサイアーは ${top.name}${top.owner==='p'?'（あなたの種牡馬！）':''}`);
   if(top.owner==='p')S.codes.push({t:`${yearOf(S.rn)-1}年リーディングサイアー ${top.name}`,c:code(top.name+S.rn)});
   S.sires.forEach(s=>{s.hist.push(s.ey);s.ey=0});
-  mine().forEach(h=>{h.age++;if(h.age>=11){h.retired=true;S.entries=S.entries.filter(e=>e.hid!==h.id);addLog(`${h.name}は11歳になり引退しました`)}});
+  mine().forEach(h=>{h.age++;if(h.age>=9){h.retired=true;S.entries=S.entries.filter(e=>e.hid!==h.id);addLog(`${h.name}は9歳になり引退しました`)}});   // 走れるのは8歳まで（2026-12-18 ユーザー指定。前は10歳まで）
   S.bredYear={};
 }
 function code(s){let h=2166136261;for(const c of s+S.kan){h^=c.charCodeAt(0);h=Math.imul(h,16777619)}return ('HZ-'+(h>>>0).toString(36).toUpperCase()).slice(0,12)}
@@ -2314,7 +2326,7 @@ function slopePreview(run){
   const resting=run.kind==='放牧';
   const description=resting?'芝の上でくつろぐ馬':run.kind==='坂路'?'芝の坂を駆け上がる馬':run.kind==='スペシャル'?'プールを歩く馬':'芝を横向きに走る馬';
   const result=resting?'<span style="--lit:#a5eca7">コンディション上向き ▲</span>':stars('スピード',run.speed,'#65beff',0)+stars('スタミナ',run.stamina,'#ff655d',run.speed);
-  return `<div class="slope-preview"><canvas width="640" height="300" aria-label="${description}"></canvas><div class="training-kind">${esc(run.kind)}</div><div class="slope-score${run.success?' great':''}" style="--reveal:${Math.max(0,resultStart-elapsed)}s">${result}</div></div>`;
+  return `<div class="slope-preview"><canvas width="640" height="300" aria-label="${description}"></canvas><div class="training-kind">${esc(run.kind)}</div><div class="slope-score${run.success?' great':''}${resting?'':' always'}" style="--reveal:${Math.max(0,resultStart-elapsed)}s">${result}</div></div>`;
 }
 const trainingWalk=Array.from({length:4},(_,i)=>{
   const frame=new Image();frame.src='assets/horse_walk_'+i+'.png';return frame;
@@ -3083,9 +3095,27 @@ function setup(){
       init(k2,'バランス');closeModal();ui.mode='ik';ui.sub='buy';slotStart=performance.now();S.phase='bet';buildField();save();render();return}
     draw()});
 }
+// 2026-12-18 富士S（10月）を暦に足した。前の暦で保存した番号を新しい暦の番号に直す
+function migrateFujiCalendar(){
+  if(S.fujiCalendar)return false;
+  const oldLength=CAL.length-1,insertion=CAL.findIndex(r=>r.name==='富士S');
+  const oldSpecials=(S.specialSchedule||[]).map(event=>event.rn);
+  const shift=rn=>{
+    if(!Number.isInteger(rn)||rn<0)return rn;
+    const base=rn-oldSpecials.filter(number=>number<=rn).length;
+    return rn+Math.floor(base/oldLength)+(base%oldLength>=insertion?1:0);
+  };
+  S.rn=shift(S.rn);S.mktRn=shift(S.mktRn);
+  for(const horse of S.horses)horse.last=shift(horse.last);
+  for(const entry of S.entries)entry.rn=shift(entry.rn);
+  for(const event of S.specialSchedule||[])event.rn=shift(event.rn);
+  if(field)field.rn=shift(field.rn);
+  S.fujiCalendar=true;
+  return true;
+}
 function migrateIbisCalendar(){
   if(S.ibisCalendar)return false;
-  const oldLength=CAL.length-1;
+  const oldLength=CAL.length-2;   // アイビスの前の暦（富士Sも無い）
   const insertion=CAL.findIndex(r=>r.name==='アイビスサマーダッシュ');
   const oldSpecials=(S.specialSchedule||[]).map(event=>event.rn);
   const shift=rn=>{
@@ -3116,7 +3146,7 @@ function boot(d){
     {const num=(v,d)=>Number.isFinite(+v)?+v:d;S.horses.forEach(h=>{h.cs=num(h.cs,50);h.ct=num(h.ct,50);h.spd=num(h.spd,h.cs);h.sta=num(h.sta,h.ct);h.cond=clamp(num(h.cond,50),0,100);h.b=num(h.b,0);h.g=num(h.g,0);h.iw=num(h.iw,470);h.wt=num(h.wt,h.iw);h.earn=num(h.earn,0);h.cmod=num(h.cmod,0)})}
     if(field&&field.runners&&!field.runners.every(x=>x.pid==null||H(x.pid)))field=null;
     S.entries??=[];S.bets??=[];S.trained??={};
-    const calendarMigrated=migrateIbisCalendar();
+    const calendarMigrated=migrateIbisCalendar()|migrateFujiCalendar();
     const okF=field&&field.rn===S.rn&&Array.isArray(field.runners)&&field.cnt&&field.win&&field.pl&&field.race&&field.race.prize;
     if(okF&&!field.shared)field.race=raceOf(S.rn);
     if(calendarMigrated&&okF)save();
@@ -3138,6 +3168,7 @@ function boot(d){
     }
     if(S.market.some(id=>!S.horses.find(h=>h.id===id)?.fixedName)){newMarket();save()}   // 架空の馬が並んでいたらリストの馬に入れ替える
     applyFixedPrices();
+    mine().forEach(h=>{if(!h.retired&&h.age>=9){h.retired=true;S.entries=S.entries.filter(e=>e.hid!==h.id)}});   // 8歳までにした前から9歳以上の馬は引退
     if(S.yOff>0){const n=S.yOff;S.yOff=0;for(let i=0;i<n;i++)newYear();save()}   // 年を数えなかった版の分を取り戻す（年をまたいだら1歳足す）
     let away=[];if(SHARED&&okF&&field.g!=null&&field.g<shTarget()){away=catchUp();if(away.length)setTimeout(()=>{modal(`<h2>留守中のレース結果</h2><p>${away.map(esc).join('<br>')}</p><button class="gold" id="no" style="width:100%;margin-top:8px">OK</button>`);$('no').onclick=closeModal;$('ov').onclick=closeModal},400)}
     if(S.phase==='result'&&okF){slotStart=performance.now()-SLOT*1000;nextSlot()}
