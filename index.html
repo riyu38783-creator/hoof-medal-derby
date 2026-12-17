@@ -1508,6 +1508,7 @@ function forecast(){
 // 自馬が出るレースの人気。popLine（自馬の能力と1着賞金で目安の人気まで上げる）
 // どちらも CPU馬の能力を少しずつ上下させてオッズを計算し直す
 // 1番人気になる能力の目安は1着賞金で決める（60枚→40・100枚→47・200枚→57・300枚→63・500枚→71・1000枚→81）。3番人気はそれより22低い
+const SUPER_REAL={'サイレンススズカ':22};   // 名前: ほかのCPU馬の一番上より何強くするか
 const popLine=r=>{const f=Math.min(85,30+10*Math.log2(Math.max(30,r.prize[0])/30));return [f,f-22]};
 function tuneFav(){
   const r=field.race;if(r.special)return;
@@ -1517,12 +1518,12 @@ function tuneFav(){
     const a=Math.max(...mine.map(i=>{const h=rh(field.runners[i]);return h?(h.spd+h.sta)/2*abilityFactor(h):0}));
     const target=Math.max(1,Math.round(1+(line[0]-a)*2/(line[0]-line[1])));
     for(let k=0;k<20&&!mine.some(i=>field.pop[i]<=target);k++){
-      field.runners.forEach((c,i)=>{if(c.cpu&&field.pop[i]>=target&&mine.every(m=>field.pop[i]<field.pop[m])){c.spd=clamp(c.spd-4,15,100);c.sta=clamp(c.sta-4,15,100)}});
+      field.runners.forEach((c,i)=>{if(c.cpu&&!c.superReal&&field.pop[i]>=target&&mine.every(m=>field.pop[i]<field.pop[m])){c.spd=clamp(c.spd-4,15,100);c.sta=clamp(c.sta-4,15,100)}});
       computeOdds()}
     // 人気の割にオッズが高すぎないよう、目安（1番人気 4.5倍・2番人気 6.5倍・3番人気 8.5倍…）まで前の馬を少し弱める
     const cap=2.5+2*target,best=()=>Math.min(...mine.map(i=>field.win[i]));
     for(let k=0;k<20&&best()>cap;k++){const top=Math.min(...mine.map(i=>field.pop[i]));
-      field.runners.forEach((c,i)=>{if(c.cpu&&field.pop[i]<top){c.spd=clamp(c.spd-2,15,100);c.sta=clamp(c.sta-2,15,100)}});
+      field.runners.forEach((c,i)=>{if(c.cpu&&!c.superReal&&field.pop[i]<top){c.spd=clamp(c.spd-2,15,100);c.sta=clamp(c.sta-2,15,100)}});
       computeOdds()}
     return}
 }
@@ -1580,6 +1581,9 @@ function buildField0(shr){
     runners.push({cpu:1,name:rl?rl.nm:horseName(),sex:rl?(rl.sex==='牝'?'牝':'牡'):r.cond.includes('牝')?'牝':r.cond.includes('牡')?'牡':Math.random()<.6?'牡':'牝',age:(m=>m?(r.cond.includes('上')?RI(+m[1],6):+m[1]):RI(3,6))(r.cond.match(/(\d)(?:歳|上)/)),
       spd:clamp(m+R(-8,8)-clamp((r.dist-2000)/120,-4,6),15,100),sta:clamp(m+clamp((r.dist-2000)/50,-12,22)+R(-10,10),15,100),cond:R(45,85),b:R(0,20),g:R(0,20),style:pick(STYLES),sire:sire.id,jk:(f=>f.length?pick(f):pick(JOCK))(JOCK.filter(n=>!runners.some(y=>y.jk===n))),form:[]});const c=runners[runners.length-1];if(rl){const bo=rl.bo;c.spd=clamp(c.spd+bo,15,100);c.sta=clamp(c.sta+bo,15,100);c.style=rl.st;c.real=1;c.yr=rl.yr;c.rf=rl.form}const q=(c.spd+c.sta)/2-m;c.form=Array.from({length:RI(0,5)},()=>clamp(Math.round(R(1,10)-q/4),1,8))}
   runners.sort(()=>Math.random()-.5);
+  // 最強格の実在馬（2026-12-18 ユーザー指定：サイレンススズカ）。出走したらほかのCPU馬の一番上より強くし、自馬の人気調整でも弱めない
+  runners.forEach(c=>{const up=SUPER_REAL[c.name];if(!c.real||up==null)return;const o=runners.filter(x=>x!==c&&x.cpu);c.superReal=1;
+    c.spd=clamp(Math.max(c.spd,...o.map(x=>x.spd))+up,15,100);c.sta=clamp(Math.max(c.sta,...o.map(x=>x.sta))+up,15,100);c.cond=Math.max(c.cond,80)});
   field={rn,race:r,runners};computeOdds();tuneFav();applyFixedRunners();
   // CPU馬の過去戦績は人気（＝オッズ）に比例させる
   const formLen=/^2歳/.test(r.cond)?RI(2,3):/^3歳/.test(r.cond)&&r.mon<7?RI(3,5):5;   // 過去戦績は基本5走（2歳戦は2〜3走、3歳限定戦は6月までは3〜5走・7月以降は5走）。実在馬は実際の着順を新しい側に置き、足りない分を人気から作る
