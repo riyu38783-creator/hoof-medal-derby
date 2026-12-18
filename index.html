@@ -1183,7 +1183,7 @@ addEventListener('storage',e=>{if(e.key===FIXED_PRICE_KEY&&S){applyFixedPrices()
 const peakOf=h=>h.pk??(h.pk=RI(...PEAK_RANGE[h.slow?'超晩成':h.type]));
 const wtTxt=h=>{const d=Math.round(h.wt-h.iw);return `${Math.round(h.wt)}kg（${d>8?'太め':d<-8?'細め':'ちょうど'}）`};
 const TYPES={'早熟':{peak:4,f0:.8,pk:1},'普通':{peak:6,f0:.55,pk:1},'晩成':{peak:9,f0:.33,pk:1.15}};   // peakは目安（実際はpeakOf）
-const LOSS=.032, AGE_DECL=1.5, PIP=.8, PAY=.92, MAXH=8, BPN=300;  // 賞金1枚あたりの能力低下 / ピーク後の上限低下 / 調教1マス / 払戻率（調教1マスは2026-12-18 ユーザー「伸びが悪い」で .6→.8）
+const LOSS=.032, AGE_DECL=1.5, PIP=.6, PAY=.92, MAXH=8, BPN=300;  // 賞金1枚あたりの能力低下 / ピーク後の上限低下 / 調教1マス / 払戻率（2026-12-18 に .8 にしたが、伸びが悪かったのは上限のせいだったので .6 に戻した。伸びは trainGain で決める）
 // 騎手：名前・得意脚質・手当て%（賞金から差し引き）。手当てが高いほど腕がいい
 const JOCKS=[['ルメール','先',30],['川田','先',30],['武豊','逃',30],['戸崎','差',20],['横山武','逃',20],['坂井','先',20],['松山','差',20],['横山典','追',20],['岩田望','差',10],['鮫島克','追',10],['西村淳','先',10],['田辺','追',10],['団野','逃',0],['菅原明','先',0],['丹内','逃',0],['永島','差',0]];
 const JOCK=JOCKS.map(j=>j[0]),jkOf=n=>JOCKS.find(j=>j[0]===n);
