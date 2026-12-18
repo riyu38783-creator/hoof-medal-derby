@@ -2,8 +2,14 @@
 <meta name="robots" content="noindex,nofollow">
 <meta name="claude:search" content="ブラウザで遊ぶオリジナルの競馬メダルゲーム。馬を買って調教し、レースに出走させながら、単勝と馬連の馬券にメダルを賭ける。紺と金のアーケード風の画面で、育成モードと馬券モードを切り替えて遊ぶ。メダル競馬、競馬育成シミュレーションとも呼べる。">
 <meta name="claude:viewport-fit-sides" content="cover">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=M+PLUS+Rounded+1c:wght@400;700;800&display=swap" rel="stylesheet">
+<script>
+if(location.protocol!=='file:'){
+  const fonts=document.createElement('link');
+  fonts.rel='stylesheet';
+  fonts.href='https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=M+PLUS+Rounded+1c:wght@400;700;800&display=swap';
+  document.head.append(fonts);
+}
+</script>
 <style>
 /* VOICE occasion: a loud medal-arcade horse racing cabinet
    IDEA the cabinet: a live track under glass, a race card with bet buttons, a stable panel beside it
@@ -1803,32 +1809,7 @@ function pt(u,off,dir){const {cx,cy,a,r,P,img}=geo;u=((u%P)+P)%P;
   if(dir==='右')x=2*cx-x;return [x,y]}
 function goalU(dir){return geo.gl}  // 右回りは背景を左右反転するので、ゴールは左側の直線の終わり
 const courseLabel=dir=>dir==='直線'?dir:dir+'回り';
-function straightCourse(){
-  const {W,H}=geo;
-  return {start:W*.15,finish:W*.82,top:H*.39,bottom:H*.79};
-}
-function drawStraightTrack(){
-  const {W,H}=geo,{start,finish,top,bottom}=straightCourse();
-  const turf=ctx.createLinearGradient(0,0,0,H);
-  turf.addColorStop(0,'#1c433a');turf.addColorStop(.43,'#497750');turf.addColorStop(1,'#244c36');
-  ctx.fillStyle=turf;ctx.fillRect(0,0,W,H);
-  ctx.fillStyle='#4d8657';ctx.fillRect(0,top,W,bottom-top);
-  for(let x=0;x<W;x+=52){ctx.fillStyle='#ffffff0c';ctx.fillRect(x,top,26,bottom-top)}
-  for(const y of [top,bottom]){
-    ctx.fillStyle='#cbdcc1';ctx.fillRect(0,y,W,3);
-    for(let x=14;x<W;x+=49)ctx.fillRect(x,y,2,9);
-  }
-  ctx.fillStyle='#eaf1cf';ctx.fillRect(start-1,top,2,bottom-top);
-  const tile=(bottom-top)/12;
-  for(let j=0;j<12;j++){
-    ctx.fillStyle=j%2?'#222a25':'#faf3d8';ctx.fillRect(finish-5,top+j*tile,5,tile);
-    ctx.fillStyle=j%2?'#faf3d8':'#222a25';ctx.fillRect(finish,top+j*tile,5,tile);
-  }
-  ctx.fillStyle='#fff4d0';ctx.textAlign='center';ctx.font='bold 14px sans-serif';
-  ctx.fillText('スタート',start,bottom+23);ctx.fillText('ゴール',finish,bottom+23);
-}
 function drawTrack(dir){
-  if(dir==='直線'){drawStraightTrack();return}
   const {W,H:Hh,cx,cy,r}=geo;
   if(IMG.track_bg){
     const im=IMG.track_bg,sourceScale=im.height/720;
@@ -1844,7 +1825,7 @@ function drawTrack(dir){
   if(!geo.img){ctx.fillStyle='#fff';ctx.fillRect(gx-2,gy-r*.3,4,r*.6);ctx.fillStyle='#e0313f';ctx.fillRect(gx-10,gy+r*.3,20,8)}
   const goalLabelY=geo.img?Hh*(558-trackCrop.top)/trackCrop.height:gy+geo.lw*6+16;
   ctx.textAlign='center';ctx.font='700 13px "M PLUS Rounded 1c"';ctx.lineWidth=4;ctx.strokeStyle='#000a';ctx.strokeText('ゴール',gx,goalLabelY);ctx.fillStyle='#fff';ctx.fillText('ゴール',gx,goalLabelY);
-  ctx.font='24px "Dela Gothic One"';ctx.strokeText(dir+'回り',cx,cy+10);ctx.fillStyle='#fffc';ctx.fillText(dir+'回り',cx,cy+10);
+  ctx.font='24px "Dela Gothic One"';ctx.strokeText(courseLabel(dir),cx,cy+10);ctx.fillStyle='#fffc';ctx.fillText(courseLabel(dir),cx,cy+10);
 }
 const LAP=1900;
 // 発走は直線の上だけ：距離に合わせて1周の長さを少し伸び縮みさせ、スタートが直線の左寄り/右寄りに来るようにする
@@ -1853,14 +1834,12 @@ function lapOf(D){const {a,r,P}=geo,g=geo.gl,S0=2*a+Math.PI*r;const C=[.02*2*a,.
   for(const u of C){const fr=(((g-u)%P)+P)%P/P;if(fr<.08||fr>1-.8*a/P)continue;for(let k=0;k<4;k++){const L=k+fr,e=D/L,dd=Math.abs(Math.log(e/LAP));if(dd<bd){bd=dd;best=e}}}return best}
 function horseAt(x,D,lane,n,dir){
   const fraction=n>1?clamp(lane/(n-1),0,1):.5;
-  if(dir==='直線'){
-    const {start,finish,top,bottom}=straightCourse();
-    const progress=clamp(x/D,-.16,1.15);
-    return {x:start+(finish-start)*progress,y:top+(bottom-top)*(.22+.68*fraction),flip:false,heading:0};
-  }
-  const u=goalU(dir)-(D-x)/lapOf(D)*geo.P;
+  const goal=goalU(dir);
+  const straightStart=geo.a*.15;
+  const u=dir==='直線'?clamp(straightStart+(goal-straightStart)*x/D,0,2*geo.a-1):
+    goal-(D-x)/lapOf(D)*geo.P;
   const off=geo.img?geo.lw*7*(.08+.84*fraction):geo.base+lane*geo.lw*8/Math.max(8,n);
-  const p=pt(u,off,dir),q=pt(u+3,off,dir);
+  const p=pt(u,off,dir),q=pt(dir==='直線'?Math.min(u+3,2*geo.a-.1):u+3,off,dir);
   return {x:p[0],y:p[1],flip:q[0]<p[0],heading:Math.atan2(q[1]-p[1],q[0]-p[0])};
 }
 const raceHorseWidth=()=>Math.max(26,geo.img?67*geo.k:geo.W*.047);
@@ -2005,7 +1984,7 @@ const VOL_STEPS=[0,.1,.25,.45,.7,1];
 let volLevel=(v=>v===''||v==null||isNaN(+v)?(localStorage.getItem('hizume-mute')==='1'?0:5):clamp(Math.round(+v),0,5))(localStorage.getItem('hizume-vol'));
 const volGain=()=>VOL_STEPS[volLevel]||0;
 {const NativeAudio=window.Audio,live=[];window.Audio=function(src){const a=new NativeAudio(src);a.volume=volGain()||0;live.push(a);if(live.length>40)live.shift();return a};window.Audio.prototype=NativeAudio.prototype;window.__setAudioVolume=()=>live.forEach(a=>{a.volume=volGain()||0})}
-const localRecordedAudio=location.protocol==='file:';
+const localFileAudio=location.protocol==='file:';
 const SFX=(()=>{let ac=null,mute=volLevel===0,crowd=null,master=null;
   let trainingClip,buttonClip,cheerSources=[];
   const A=()=>{if(mute)return null;if(!ac){try{ac=new (window.AudioContext||window.webkitAudioContext)();master=ac.createGain();master.gain.value=volGain();master.connect(ac.destination)}catch(e){return null}}if(ac.state==='suspended')ac.resume();return ac};
@@ -2021,14 +2000,14 @@ const SFX=(()=>{let ac=null,mute=volLevel===0,crowd=null,master=null;
     get mute(){return mute},toggle(keepStore){mute=!mute;if(keepStore!==true){localStorage.setItem('hizume-mute',mute?'1':'0');if(!mute&&volLevel===0){volLevel=3;localStorage.setItem('hizume-vol','3');window.__setAudioVolume();if(master&&ac)master.gain.value=volGain()}else if(mute){localStorage.setItem('hizume-vol','0');volLevel=0}}if(trainingClip)trainingClip.muted=mute;if(mute){buttonClip?.pause();this.crowdStop();for(const source of cheerSources)source.s.stop();cheerSources=[]}},
     trainRecorded(success,fallback){
       if(mute)return;
-      if(!localRecordedAudio){fallback();return}
+      if(!localFileAudio){fallback();return}
       trainingClip?.pause();
       trainingClip=new Audio(success?'assets/確定音源/調教_成功.mp3':'assets/確定音源/調教_普通.mp3');
       trainingClip.play().catch(fallback);
     },
     click(){
       if(mute)return;
-      if(!localRecordedAudio){tone(1400,0,.05,'square',.05);return}
+      if(!localFileAudio){tone(1400,0,.05,'square',.05);return}
       buttonClip ||= new Audio('assets/確定音源/ボタン音.mp3');
       buttonClip.currentTime=0;
       buttonClip.play().catch(()=>tone(1400,0,.05,'square',.05));
@@ -2101,15 +2080,16 @@ function playBetweenRaceBgm(){
   if(betweenRaceBgmRace==null||SFX.mute||!betweenRaceBgm.paused)return;
   betweenRaceBgm.play().catch(()=>{}); // Retry on the next user gesture if autoplay is blocked.
 }
-function queueBetweenRaceBgm(rn){
-  if(!localRecordedAudio)return;
-  const r=raceOf(rn),source=BETWEEN_RACE_AUDIO[r.name]||BETWEEN_RACE_AUDIO[r.grade];
+function queueBetweenRaceBgm(rn,r=raceOf(rn)){
+  if(!localFileAudio||CATCHUP)return;
+  const key=`${rn}:${r.name}:${r.grade}`;
+  const source=BETWEEN_RACE_AUDIO[r.name]||BETWEEN_RACE_AUDIO[r.grade];
   if(!source){stopBetweenRaceBgm();return}
-  if(betweenRaceBgmRace!==rn){
+  if(betweenRaceBgmRace!==key){
     stopBetweenRaceBgm();
     betweenRaceBgm=new Audio(Array.isArray(source)?source[Math.floor(Math.random()*source.length)]:source);   // G2・G3は候補からランダム
     betweenRaceBgm.loop=true;
-    betweenRaceBgmRace=rn;
+    betweenRaceBgmRace=key;
   }
   playBetweenRaceBgm();
 }
@@ -2187,7 +2167,7 @@ function startRace(){
     if(run.tick<run.traj.length-1){if(!run.rq){run.rq=1;requestAnimationFrame(t=>{if(run)run.rq=0;step(t)})}}else finish();
   };
   const pendingRun=run;
-  const intro=new Audio(!localRecordedAudio?undefined:field.race.grade==='GI'?'assets/確定音源/G1専用_ゲート音.mp3':'assets/確定音源/OPEN・G3・G2共通_ゲート音.mp3');
+  const intro=new Audio(!localFileAudio?undefined:field.race.grade==='GI'?'assets/確定音源/G1専用_ゲート音.mp3':'assets/確定音源/OPEN・G3・G2共通_ゲート音.mp3');
   const loadingStart=performance.now();
   let fallbackTimer, loadingDuration=5, endRequested=false;
   const animateLoading=()=>{
@@ -2233,7 +2213,7 @@ function startRace(){
     SFX.fanfare();
     finishIntro();
   };
-  if(localRecordedAudio)intro.play().catch(useSynthIntro);else useSynthIntro();
+  if(localFileAudio)intro.play().catch(useSynthIntro);else useSynthIntro();
   // rAFが止まる環境でも動くように保険
   const guard=setInterval(()=>{if(run!==pendingRun||S.phase!=='race'){clearInterval(guard);$('snd').removeEventListener('click',syncIntroMute);return}if(Number.isFinite(run.t0)&&!run.rq&&performance.now()-(run.lastF||0)>120)step(performance.now())},60);
 }
@@ -2345,12 +2325,11 @@ function nextSlot(away=false){
   run=null;$('res').hidden=true;$('res').classList.remove('big');$('mybets').hidden=true;$('rcard2').hidden=true;$('rinfo').hidden=true;$('ticker').textContent='';if(ui.prev){ui.mode=ui.prev;ui.prev=null}
   const previousYear=yearOf(S.rn);
   S.rn++;S.trained={};
-  queueBetweenRaceBgm(S.rn);
   if(yearOf(S.rn)>previousYear)newYear(away);
   mine().forEach(h=>{slotCond(h);if(h.wt!=null)h.wt+=h.wt<h.iw+10?1.5:0});
   if(!SHARED)newMarket();   // 購入画面の馬は毎レース入れ替え（共通レースでは buildField でレース番号が変わったときに入れ替える）
   autoTrain();
-  slotStart=performance.now();S.phase='bet';buildField();save();render();
+  slotStart=performance.now();S.phase='bet';buildField();queueBetweenRaceBgm(S.rn,field.race);save();render();
 }
 function newYear(away){
   const top=[...S.sires].sort((a,b)=>b.ey-a.ey)[0];
@@ -3334,7 +3313,7 @@ function setup(){
     else if(f==='小文字')conv(SM,SS);
     else if(f==='←')nm.pop();
     else if(f==='決定'){const k2=nm.join('').replace(/[^ァ-ヶー]/g,'').slice(0,4)||'ヒヅメ';$('modal').classList.remove('full');
-      init(k2,'バランス');closeModal();ui.mode='ik';ui.sub='buy';slotStart=performance.now();S.phase='bet';buildField();save();render();return}
+      init(k2,'バランス');closeModal();ui.mode='ik';ui.sub='buy';slotStart=performance.now();S.phase='bet';buildField();queueBetweenRaceBgm(S.rn,field.race);save();render();return}
     draw()});
 }
 // 2026-12-18 富士S（10月）を暦に足した。前の暦で保存した番号を新しい暦の番号に直す
@@ -3398,11 +3377,18 @@ function confirmResume(okF,start){
     const destination=sharedDestination?CAL[shIdx(g)]:
       (registered||advance||!okF?raceOf(next):field.race);
     const destinationSlot=sharedDestination?g:(!registered&&okF&&field.shared?field.g:null);
+    const previousYear=yearOf(S.rn);
+    const aging=yearOf(next)>previousYear;
+    const previousSharedIndex=okF&&field.shared&&Number.isInteger(field.g)?shIdx(field.g):-1;
+    const candidates=[];
+    if(aging){
+      for(let missed=S.rn+1;missed<next&&yearOf(missed)===previousYear;missed++){
+        if(baseRaceNumber(missed)%CAL.length>previousSharedIndex)candidates.push(raceOf(missed));
+      }
+    }
     const ages=mine().map(h=>{
-      const aging=Math.max(0,yearOf(next)-yearOf(S.rn));
       const age=aging&&(h.age<4||(!stale&&advance&&yearOf(rn)>yearOf(S.rn)))?h.age+1:h.age;
       if(age===h.age)return '';
-      const candidates=[...CAL,...S.specialSchedule?.filter(e=>e.rn>=next).map(e=>raceOf(e.rn))||[]];
       const lost=candidates.filter(r=>eligible(h,r)&&(age>=9||!eligible({...h,age},r)));
       const picks=[...lost.filter(r=>r.grade==='GI'),...lost.filter(r=>r.grade!=='GI')].slice(0,4);
       return `<li>${esc(h.name)}　${h.age}歳 → ${age}歳${age>=9?'（引退）':''}${picks.length?`<br>出走できなくなるレース ${picks.map(r=>esc(r.name)).join('・')}${lost.length>picks.length?` ほか${lost.length-picks.length}件`:''}`:''}</li>`;
@@ -3464,6 +3450,7 @@ function boot(d){
     else if(!okF){field=null;S.phase='bet';slotStart=performance.now();buildField();save();render()}
     else if(SHARED&&field.g!==shTarget()&&(field.shared||(field.g==null&&!field.runners.some(x=>x.pid!=null)))){refundBets();field=null;S.phase='bet';buildField();save();render()}   // 共通レース：受付が過ぎていたら賭けを返して次のレースへ
     else{S.phase='bet';slotStart=performance.now();if(SHARED){if(field.g!==shTarget())field.g=shTarget();shRetime()}render()}
+    if(field&&S.phase==='bet')queueBetweenRaceBgm(S.rn,field.race);
     };
     if(resumePending)confirmResume(okF,start);else start();
   }
