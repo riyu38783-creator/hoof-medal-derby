@@ -3150,6 +3150,7 @@ function boot(d){
     const calendarMigrated=migrateIbisCalendar()|migrateFujiCalendar();
     const okF=field&&field.rn===S.rn&&Array.isArray(field.runners)&&field.cnt&&field.win&&field.pl&&field.race&&field.race.prize;
     if(okF&&!field.shared)field.race=raceOf(S.rn);
+    if(okF&&field.shared&&!field.race.special){const c=CAL.find(r=>r.name===field.race.name);if(c)Object.assign(field.race,{prize:c.prize,minE:c.minE,cond:c.cond})}   // レース設定.js を変えたら表示中のレースの賞金も合わせる
     if(calendarMigrated&&okF)save();
     if(okF&&field.N&&Array.isArray(field.cnt.単勝))field.win=field.runners.map((_,i)=>oddsOf('単勝',[i]));
     if(!S.medalBalance10000Applied){
