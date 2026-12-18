@@ -1090,39 +1090,47 @@ button:disabled{box-shadow:none}
 .special-card p strong{color:#f8d99d}
 /* 隠しレースのタイトル帯 */
 .special-ribbons{
-  display:flex;flex-wrap:wrap;justify-content:center;gap:5px;
-  margin:0 0 12px;padding:8px 7px 9px;
-  background:linear-gradient(160deg,#211922,#151620);
-  border:1px solid #936d4c;border-radius:7px;
-  box-shadow:inset 0 0 0 2px #322438,inset 0 0 0 3px #b8905929;
+  display:grid;grid-template-columns:repeat(11,minmax(0,1fr));gap:4px;
+  margin:0 0 12px;padding:9px 7px 8px;
+  background:linear-gradient(180deg,#352832 0,#211a25 12%,#10121d 100%);
+  border:1px solid #a77e50;border-radius:7px;
+  box-shadow:inset 0 0 0 2px #342631,inset 0 0 0 3px #e5b47b38;
 }
 .special-ribbons .special-ribbon{
-  --ribbon-edge:#7187a0;--ribbon-accent:#b9c4d7;--ribbon-top:#394257;--ribbon-bg:#262c3c;--ribbon-bottom:#1d202e;
-  position:relative;display:grid;place-items:center;flex:0 0 calc((100% - 25px)/6);
-  min-width:0;min-height:44px;padding:4px 5px 10px;
-  border:1px solid var(--ribbon-edge);border-radius:4px 4px 6px 6px;
-  color:#e9edf5;text-align:center;font-size:9px;line-height:1.12;overflow-wrap:anywhere;
-  background:linear-gradient(125deg,var(--ribbon-top),var(--ribbon-bg) 52%,var(--ribbon-bottom));
-  box-shadow:inset 0 0 0 1px #ffffff25,0 2px 2px #0007;
+  --ribbon-edge:#947b5f;--ribbon-accent:#c9ad80;--ribbon-bg:#23334a;--ribbon-deep:#141d2f;
+  position:relative;display:grid;place-items:center;
+  min-width:0;min-height:0;height:140px;padding:6px 0 20px;
+  border:1px solid var(--ribbon-edge);border-radius:3px 3px 8px 8px;
+  color:#f0dfbc;font-size:10px;line-height:1.05;font-weight:800;text-shadow:0 1px 2px #120e14;
+  background:linear-gradient(90deg,#0006,transparent 26%,transparent 74%,#0006),
+    linear-gradient(180deg,var(--ribbon-bg),var(--ribbon-deep));
+  box-shadow:inset 0 0 0 1px #0e1020,inset 0 0 0 2px #dcc29d35,0 2px 3px #0008;
 }
-.special-ribbons .special-ribbon:nth-child(3n+2){
-  --ribbon-edge:#947d9e;--ribbon-accent:#c8afcf;--ribbon-top:#58415c;--ribbon-bg:#3d2e46;--ribbon-bottom:#282034;
+.special-ribbons .special-ribbon:nth-child(3n+2){--ribbon-bg:#49344c;--ribbon-deep:#211a31}
+.special-ribbons .special-ribbon:nth-child(3n+3){--ribbon-bg:#27433e;--ribbon-deep:#141f26}
+.special-ribbons .special-ribbon span{
+  writing-mode:vertical-rl;text-orientation:mixed;white-space:nowrap;letter-spacing:.025em;
 }
-.special-ribbons .special-ribbon:nth-child(3n+3){
-  --ribbon-edge:#728f85;--ribbon-accent:#b9d3c1;--ribbon-top:#405750;--ribbon-bg:#2c3d3d;--ribbon-bottom:#1d262d;
+.special-ribbons .special-ribbon::before{
+  content:"";position:absolute;inset:auto 2px 3px;height:12px;
+  background:linear-gradient(90deg,transparent,var(--ribbon-edge) 50%,transparent) top/100% 1px no-repeat;
 }
 .special-ribbons .special-ribbon::after{
-  content:"";position:absolute;bottom:3px;left:calc(50% - 2px);width:4px;height:4px;
-  background:var(--ribbon-accent);transform:rotate(45deg);
+  content:"";position:absolute;bottom:5px;left:calc(50% - 5px);width:10px;height:8px;
+  background:linear-gradient(#fff4d0,var(--ribbon-accent));
+  clip-path:polygon(14% 0,86% 0,86% 12%,100% 12%,100% 48%,66% 68%,61% 80%,82% 80%,82% 100%,18% 100%,18% 80%,39% 80%,34% 68%,0 48%,0 12%,14% 12%);
 }
 .special-ribbons .special-ribbon.won{
-  --ribbon-edge:#fff0af;--ribbon-accent:#6e4221;--ribbon-top:#b77b36;--ribbon-bg:#fff0b4;--ribbon-bottom:#d09b53;
-  color:#362006;text-shadow:0 1px #fff2bc;
-  box-shadow:inset 0 0 0 1px #a0612e,inset 0 0 0 2px #fff4c2,0 0 6px #d9a23a77;
+  --ribbon-edge:#fff2b2;--ribbon-accent:#784519;
+  color:#342009;text-shadow:0 1px #fff0ae;
+  background:linear-gradient(90deg,#5d361c55,transparent 28%,#fff9da88 48%,transparent 70%,#5d361c66),
+    linear-gradient(150deg,#b57534,#f9d68c 22%,#ffeeb2 47%,#c79042 80%,#f8d38a);
+  box-shadow:inset 0 0 0 1px #965723,inset 0 0 0 2px #fff4c2,0 0 7px #d9a23a88;
 }
+.special-ribbons .special-ribbon.won::after{background:linear-gradient(#9d5d21,#5e3216)}
 .special-ribbons .special-ribbon:hover,.special-ribbons .special-ribbon:focus-visible{outline:2px solid #ffe1a0;outline-offset:1px;z-index:1}
 .special-card:focus{outline:2px solid #ecbf73;outline-offset:-2px}
-@media(max-width:600px){.special-ribbons .special-ribbon{flex-basis:calc((100% - 15px)/4)}}
+@media(max-width:600px){.special-ribbons{gap:2px;padding-inline:4px}}
 </style>
 
 
@@ -1328,6 +1336,7 @@ function raceOf(rn){
 }
 // S.yOff：一時期、留守中に年をまたいでも年を数えなかった名残（その間に付いた値を保つため残す）
 const yearOf=rn=>Math.floor(baseRaceNumber(rn)/CAL.length)+1-(S?.yOff||0);
+const specialRacePosition=index=>`年間第${index||CAL.length}レースの後`;
 const racePositionLabel=rn=>raceOf(rn).special?'特別競走':`第${baseRaceNumber(rn)%CAL.length+1}R`;
 function specialEligible(h,id,year){
   const results=h.qualifyingWins||h.raceHistory||[];
@@ -3214,7 +3223,7 @@ function showSpecialGuide(){
     const entered=slot?S.entries.filter(e=>e.rn===slot.rn).map(e=>H(e.hid)).filter(Boolean):[];
     const runners=[...new Set([...confirmed,...entered])];
     const first=slot?.first??(event.id==='winter'?'1,000〜2,000':event.prize[0].toLocaleString('ja-JP'));
-    const status=slot?`${raceOf(rn).mon}月・${rn===S.rn?'今回開催':`あと${rn-S.rn}レース`}`:
+    const status=slot?`${raceOf(rn).mon}月・${specialRacePosition(baseRaceNumber(rn)%CAL.length)}・${rn===S.rn?'今回開催':`あと${rn-S.rn}レース`}`:
       schedule.some(item=>item.id===event.id&&item.year===year)?'開催済み':
       canRun.length?'条件を満たす馬あり':'未出現';
     return `<article id="special-${event.id}" tabindex="-1" class="special-card${titles.has(event.id)?' won':''}">
@@ -3362,7 +3371,7 @@ function confirmResume(okF,start){
   const previous=okF?field.race:raceOf(S.rn);
   const label=(r,rn,sharedSlot)=>{
     const index=Number.isInteger(sharedSlot)?shIdx(sharedSlot):baseRaceNumber(rn)%CAL.length;
-    const position=r.special?`年間第${index||CAL.length}レースの後・特別競走`:`年間第${index+1}レース`;
+    const position=r.special?`${specialRacePosition(index)}・特別競走`:`年間第${index+1}レース`;
     return `<strong>${r.mon}月　${position}　${esc(r.name)}</strong>`;
   };
   const previousLabel=label(previous,S.rn,okF&&field.shared?field.g:null);
