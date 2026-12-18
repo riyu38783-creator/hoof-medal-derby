@@ -2266,9 +2266,9 @@ function developAfterRace(h,r){
   const delta=h.spd+h.sta-spd-sta;
   return Math.abs(delta)<.05?'':delta>0?`能力成長 +${delta.toFixed(1)}`:`疲れ 能力−${(-delta).toFixed(1)}`;
 }
-// 調教の伸び：ピークの6割まではいちばん伸び、ピークに近づくほど、ピークを過ぎるほど伸びにくい（ピークの2倍で底）。高い馬は少し多め
+// 調教の伸び：ピークの6割まではいちばん伸び、ピークに近づくほど、ピークを過ぎるほど伸びにくい（ピークを過ぎると下がり、ピークの2倍で底の1倍。前から持っている馬も伸びるように 2026-12-19）。高い馬は少し多め
 function trainGain(h){const pk=Math.max(1,peakOf(h)),p=h.starts/pk,g0=clamp(26/pk,2.6,7);   // ピークが早い馬ほど1回の伸びが大きい（ピーク前の調教回数が少ないので）
-  const g=p<.6?g0:p<1?g0-(p-.6)/.4*(g0-1.5):Math.max(.3,1.5-(p-1)*1.2);return g*(1+.25*priceQuality(h))}
+  const g=p<.6?g0:p<1?g0-(p-.6)/.4*(g0-1.5):Math.max(1,1.5-(p-1)*.5);return g*(1+.25*priceQuality(h))}
 function applyTrain(h,T){
   const [nm,cost,ps,pt,c]=T;
   const pol=TRN[h.tr]?TRN[h.tr].pol:S.stable;const bs=pol==='スピード'&&ps?1:0,bt=pol==='スタミナ'&&pt?1:0;
