@@ -1031,6 +1031,13 @@ button:disabled{box-shadow:none}
 .slope-score.always{animation:none}
 .slope-score.always.great{border-top-color:#b18b59;box-shadow:none;animation:training-great-in 0s var(--reveal) both}
 @keyframes training-great-in{to{border-top-color:#ffdd81;box-shadow:0 -2px 12px #ffc85866}}
+.mybets .bet-number{
+  display:inline-grid;place-items:center;min-width:1.65em;height:1.5em;padding:0 .18em;
+  border:1px solid #ffffff55;border-radius:4px;vertical-align:middle;
+  background-image:linear-gradient(#ffffff42,transparent 53%,#0002);
+  box-shadow:inset 0 1px 0 #fff6,0 1px 2px #0008;font-weight:900;line-height:1;
+}
+.mybets .bet-pair{white-space:nowrap}
 </style>
 
 
@@ -1132,7 +1139,7 @@ function prizeOf(name,grade,cond){const young=/^[23]歳/.test(cond);
 // レース設定.js（レース設定.html で作る）のグレード・賞金・出走条件・賞金制限で上書きする。空欄の項目は下の自動の値
 const RACE_CONDS=['2歳','2歳牝','2歳牡','3歳','3歳牝','3上','3上牝','4上'];
 const raceDefault=(name,grade,cond)=>({prize:prizeOf(name,grade,cond),
-  minE:grade==='GI'?(BIG_GI.includes(name)?500:/^2歳/.test(cond)?0:/^3歳/.test(cond)?150:300):grade==='GII'&&!/^[23]歳/.test(cond)?50:0});
+  minE:grade==='GI'?(BIG_GI.includes(name)?500:/^2歳/.test(cond)?0:/^3歳/.test(cond)?150:300):0});   // GII は賞金制限なし（2026-12-18 ユーザー指定。前は3上・4上のGIIが50以上）
 const RACE_GRADES=['GI','GII','GIII','OPEN'];
 const CAL=CAL_SRC.map(([mon,name,grade,dist,dir,cond])=>{const o=(window.RACE_SETTINGS||{})[name]||{},n=v=>v!==''&&v!=null&&Number.isFinite(+v)&&+v>=0?Math.round(+v):null;
   if(RACE_GRADES.includes(o.grade))grade=o.grade;if(RACE_CONDS.includes(o.cond))cond=o.cond;const d=raceDefault(name,grade,cond);
@@ -1342,6 +1349,8 @@ function init(kan,stable){
   SN.forEach((n,i)=>S.sires.push({id:'s'+i,name:n,owner:'c',cap:RI(72,96),fee:RI(10,40),ey:0,et:0,wins:0,hist:[]}));
   newMarket();addLog('厩舎を開業しました。まずは「購入」で馬を買いましょう。');
 }
+const EARLY_W=2.2;   // 早熟はリストに6頭しかいないので出やすく（2026-12-18 ユーザー「早熟少ないよね」）
+const LATE_W=.4;   // 購入画面で晩成馬が出る重み（普通・早熟を1として）。リストの4割強が晩成なので、出るのは2割強に抑える（2026-12-18 ユーザー「晩成馬おおいな」）
 function newMarket(){
   S.horses=S.horses.filter(h=>h.owner!=='m');S.market=[];S.mktRn=S.rn;
   S.marketPriceRange=MARKET_PRICE_MAX;
@@ -1351,7 +1360,7 @@ function newMarket(){
   // 3頭とも固定の育成馬リスト（FIXED_HORSES）から。成長タイプ・得意距離が決まっている馬だけ（名前だけの馬は出さない）。持っている馬の名前は除く
   // 上の3頭（架空の馬）は能力の幅（cap・年齢）を借りるためだけに作り、リストの馬に置き換える
   const own=S.horses.filter(h=>h.owner==='p').map(h=>h.fixedName);
-  const pool=fixedPool().filter(([n,t])=>t&&!own.includes(n)).sort(()=>Math.random()-.5);
+  const pool=fixedPool().filter(([n,t])=>t&&!own.includes(n)).map(x=>[x,Math.random()**(1/(x[1]==='晩成'?LATE_W:x[1]==='早熟'?EARLY_W:1))]).sort((a,b)=>b[1]-a[1]).map(a=>a[0]);   // 晩成（超晩成を含む）は出にくく（LATE_W）
   S.market.slice().forEach((oldId,slot)=>{const old=S.horses.find(h=>h.id===oldId);S.horses=S.horses.filter(h=>h!==old);
     if(!pool.length){S.market[slot]=null;return}
     const [nm,type,ap,slow]=pool.shift();
@@ -1571,7 +1580,7 @@ function tuneFixedOdds(fx){
 // 出走登録がある回では止まる（登録したレースは飛ばさない）。特別競走の回も通り過ぎる。年をまたいだら1年進める（2026-12-18 ユーザー指定）。
 function alignCal(g){const L=CAL.length,want=shIdx(g);
   for(let n=0;n<L&&(baseRaceNumber(S.rn)%L+L)%L!==want&&!S.entries.some(e=>e.rn===S.rn);n++){
-    const py=yearOf(S.rn);S.rn++;S.trained={};if(yearOf(S.rn)>py)newYear();   // 抜けた月より前の月に戻ったら（年をまたいだら）1歳足す。進むのは最大1年
+    const py=yearOf(S.rn);S.rn++;S.trained={};if(yearOf(S.rn)>py)newYear(true);   // 留守中に有馬記念を越えたら（年をまたいだら）2・3歳だけ1歳足す。4歳以上は留守中は歳をとらない（2026-12-18 ユーザー指定）。進むのは最大1年
     mine().forEach(h=>{h.cmod=(h.cmod||0)*.4;h.cond=clamp(condWave(h,S.rn)+h.cmod,0,100);if(h.wt!=null)h.wt+=h.wt<h.iw+10?1.5:0})}
 }
 function buildField(){
@@ -2117,7 +2126,11 @@ function raceCard2(xs){const el=$('rcard2'),n=field.runners.length;
 function showRinfo(){const r=field.race,el=$('rinfo');el.innerHTML=`<span class="grade g-${r.grade}">${r.grade==='OPEN'?'OP':r.grade}</span><b>${esc(r.name)}</b><span>${fieldLbl()}</span><span>芝${r.dist}m ${courseLabel(r.dir)}</span>${r.cond?`<span>${r.cond}</span>`:''}<span>1着 ${r.prize[0]}</span>`;el.hidden=false}
 function showBets(){const el=$('mybets');if(!S.bets.length){el.innerHTML='<h5>あなたの買い目</h5>BETなし';el.hidden=false;return}
   const tot=S.bets.reduce((a,b)=>a+b.amt,0),L=S.bets.slice(0,9);
-  el.innerHTML=`<h5>あなたの買い目　${S.bets.length}点 ${tot}枚</h5>`+L.map(b=>`${b.type} <b>${b.sel.map(i=>i+1).join(isOrd(b.type)?'→':'-')}</b> ×${b.amt}　<span style="color:#ffe066">${b.od.toFixed(1)}倍</span>`).join('<br>')+(S.bets.length>9?`<br>ほか${S.bets.length-9}点`:'');
+  const horseNumber=i=>{
+    const color=waku(i,field.runners.length);
+    return `<span class="bet-number" style="background-color:${GATE[color]};color:${GATE_INK[color]}">${i+1}</span>`;
+  };
+  el.innerHTML=`<h5>あなたの買い目　${S.bets.length}点 ${tot}枚</h5>`+L.map(b=>`${b.type} <b class="bet-pair">${b.sel.map(horseNumber).join(isOrd(b.type)?'→':'–')}</b> ×${b.amt}　<span style="color:#ffe066">${b.od.toFixed(1)}倍</span>`).join('<br>')+(S.bets.length>9?`<br>ほか${S.bets.length-9}点`:'');
   el.hidden=false}
 function hitBet(b,o,n){
   const K=placeK(n),top=o.slice(0,3),s=b.sel;
@@ -2218,12 +2231,12 @@ function nextSlot(){
   autoTrain();
   slotStart=performance.now();S.phase='bet';buildField();save();render();
 }
-function newYear(){
+function newYear(away){
   const top=[...S.sires].sort((a,b)=>b.ey-a.ey)[0];
   addLog(`${yearOf(S.rn)-1}年のリーディングサイアーは ${top.name}${top.owner==='p'?'（あなたの種牡馬！）':''}`);
   if(top.owner==='p')S.codes.push({t:`${yearOf(S.rn)-1}年リーディングサイアー ${top.name}`,c:code(top.name+S.rn)});
   S.sires.forEach(s=>{s.hist.push(s.ey);s.ey=0});
-  mine().forEach(h=>{h.age++;if(h.age>=9){h.retired=true;S.entries=S.entries.filter(e=>e.hid!==h.id);addLog(`${h.name}は9歳になり引退しました`)}});   // 走れるのは8歳まで（2026-12-18 ユーザー指定。前は10歳まで）
+  mine().forEach(h=>{if(away&&h.age>=4)return;h.age++;if(h.age>=9){h.retired=true;S.entries=S.entries.filter(e=>e.hid!==h.id);addLog(`${h.name}は9歳になり引退しました`)}});   // 走れるのは8歳まで（2026-12-18 ユーザー指定。前は10歳まで）
   S.bredYear={};
 }
 function code(s){let h=2166136261;for(const c of s+S.kan){h^=c.charCodeAt(0);h=Math.imul(h,16777619)}return ('HZ-'+(h>>>0).toString(36).toUpperCase()).slice(0,12)}
@@ -3045,7 +3058,14 @@ $('scr').onclick=e=>{
   if(d.act==='bmode'){ui.amt=ui.amt===1?5:ui.amt===5?10:1;render()}
   if(d.act==='cancel')cancelBets();
   if(d.act==='go'&&S.phase==='bet'){slotStart=performance.now()-BET_T*1000;tick()}
-  if(d.act==='guide')modal(`<h2>ガイド</h2><p class="ped">・BET受付は60秒。発走後のレースは約30秒で、そのあと結果を表示します。<br>・<b>育成</b>：購入 → 調教 → 出馬登録。早熟3〜5戦・普通5〜8戦・晩成8〜10戦くらいでピーク（馬によって違う）。ピーク後は稼いだ賞金に応じて能力が落ちるので、調教で戻します。<br>・体重は理想から8kg以上ずれると不利。調子（コンディション）も大事です。<br>・<b>馬券</b>：単勝・馬連。払戻率は約90%。<br>・見えない裏能力（末脚・根性）があり、コメントにヒントが出ます。</p><button class="gold" id="no" style="width:100%">閉じる</button>`),$('no')&&($('no').onclick=closeModal);
+  if(d.act==='guide'){
+    modal(`<h2>ガイド</h2><p class="ped">・BET受付は60秒。発走後のレースは約30秒で、そのあと結果を表示します。<br>・<b>育成</b>：購入 → 調教 → 出馬登録。早熟3〜5戦・普通5〜8戦・晩成8〜10戦くらいでピーク（馬によって違う）。ピーク後は稼いだ賞金に応じて能力が落ちるので、調教で戻します。<br>・体重は理想から8kg以上ずれると不利。調子（コンディション）も大事です。<br>・<b>馬券</b>：単勝・馬連。払戻率は約90%。<br>・見えない裏能力（末脚・根性）があり、コメントにヒントが出ます。</p>
+    <div class="row"><button id="save-export">セーブを書き出す</button><button id="save-import">セーブを読み込む</button></div>
+    <p id="save-note" class="hint" role="status"></p><button class="gold" id="no" style="width:100%">閉じる</button>`);
+    $('no').onclick=closeModal;
+    $('save-export').onclick=exportSave;
+    $('save-import').onclick=importSave;
+  }
   if(d.act==='refill'){S.medals+=100;save();render()}
   if(d.act==='reset'){modal(`<h2>最初からやり直しますか？</h2><p>馬・メダル・記録がすべて消えます。</p><div class="row"><button class="red" id="ok">やり直す</button><button id="no">やめる</button></div>`);$('no').onclick=closeModal;$('ok').onclick=()=>{try{localStorage.removeItem(KEY)}catch(e){}S=null;field=null;run=null;$('res').hidden=true;closeModal();setup()}}
   if(d.auto){const h=H(+d.auto);h.auto=!h.auto;save();render()}
@@ -3074,6 +3094,47 @@ function closeModal(){$('ov').hidden=true;$('ov').onclick=null}
 let hiddenAt=0;document.addEventListener('visibilitychange',()=>{if(!S)return;if(document.hidden){hiddenAt=Date.now();save();return}
   if(SHARED&&hiddenAt&&Date.now()-hiddenAt>15000&&field?.g!=null&&field.g<shTarget())location.reload()});   // 15秒以内の切り替え（通知を見ただけ等）は開き直さない
 function save(){try{localStorage.setItem(KEY,JSON.stringify({S,field}))}catch(e){}}
+function exportSave(){
+  if(!S)return;
+  const data=new Blob([JSON.stringify({format:'hizume-save-v1',S,field})],{type:'application/json'});
+  const url=URL.createObjectURL(data),link=document.createElement('a');
+  link.href=url;link.download='hoof-medal-save.json';
+  document.body.append(link);link.click();link.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),10000);
+  $('save-note').textContent='セーブファイルを移行先で読み込んでください。';
+}
+function parseTransferSave(raw){
+  const data=JSON.parse(raw),state=data?.S;
+  if(data?.format!=='hizume-save-v1'||!state||typeof state.kan!=='string'||
+    !Number.isFinite(state.medals)||!Number.isInteger(state.rn)||state.rn<0||
+    !Array.isArray(state.horses)||!Array.isArray(state.sires)||!Array.isArray(state.market)||
+    !state.horses.every(h=>h&&typeof h.name==='string')||
+    !state.sires.every(s=>s&&typeof s.name==='string'))throw Error('Invalid save');
+  // セーブはゲームが出力したJSONのみを対象にし、HTMLや特殊なキーを受け付けない。
+  JSON.parse(raw,(key,value)=>{
+    if(['__proto__','constructor','prototype'].includes(key)||
+      (typeof value==='string'&&/[<>]/.test(value)))throw Error('Invalid save content');
+    return value;
+  });
+  return {S:state,field:data.field??null};
+}
+function importSave(){
+  const picker=document.createElement('input');
+  picker.type='file';picker.accept='.json,application/json';
+  picker.onchange=async()=>{
+    const file=picker.files?.[0];
+    if(!file)return;
+    const note=$('save-note');
+    try{
+      if(file.size>8*1024*1024)throw Error('Save too large');
+      const data=parseTransferSave(await file.text());
+      if(S&&!confirm('現在のセーブを、読み込んだ内容で置き換えますか？'))return;
+      localStorage.setItem(KEY,JSON.stringify(data));
+      location.reload();
+    }catch(e){if(note)note.textContent='読み込めませんでした。ゲームから書き出したセーブファイルを選んでください。'}
+  };
+  picker.click();
+}
 function setup(){
   const COLS=['アイウエオ','カキクケコ','サシスセソ','タチツテト','ナニヌネノ','ハヒフヘホ','マミムメモ','ヤ ユ ヨ','ラリルレロ','ワヲンー '];
   const DK='カキクケコサシスセソタチツテトハヒフヘホウ',DV='ガギグゲゴザジズゼゾダヂヅデドバビブベボヴ',HB='ハヒフヘホバビブベボ',HP='パピプペポパピプペポ',SM='アイウエオツヤユヨワ',SS='ァィゥェォッャュョヮ';
@@ -3081,9 +3142,10 @@ function setup(){
   const keys=COLS.flatMap(c=>[...c.padEnd(5,' ')].map(ch=>ch===' '?'<i></i>':`<button class="kk" data-k="${ch}">${ch}</button>`)).join('')+
     ['゛','゜','小文字','←','決定'].map(k=>`<button class="kk fn${k==='決定'?' ok':''}" data-f="${k}">${k}</button>`).join('');
   modal(`<div class="kn"><div class="knhead"><div class="knlogo">${img('title_logo')}</div><div class="kntxt">ようこそ！ここはあなたの厩舎です。<br>冠名は、これから購入・生産する馬の名前の頭に付きます。<small>持ち馬は${MAXH}頭まで。メダル${STARTING_MEDALS.toLocaleString('ja-JP')}枚から始めます。</small></div></div>
-   <div class="knmid"><div class="knlab">冠名を登録してください<br>（4文字以内）</div><div class="knslots" id="kns"></div><div class="knex">例）「ヒヅメ」で登録すると<br>ヒヅメアキボーイ・ヒヅメスロキング…</div></div>
+   <div class="knmid"><div class="knlab">冠名を登録してください<br>（4文字以内）</div><div class="knslots" id="kns"></div><div class="knex">例）「ヒヅメ」で登録すると<br>ヒヅメアキボーイ・ヒヅメスロキング…<br><button id="save-import">セーブを読み込む</button><p id="save-note" class="hint" role="status"></p></div></div>
    <div class="knkeys">${keys}</div></div>`);
   $('modal').classList.add('full');
+  $('save-import').onclick=importSave;
   const draw=()=>{$('kns').innerHTML=[0,1,2,3].map(i=>`<span class="${i===Math.min(nm.length,3)&&nm.length<4?'cur':''}">${nm[i]||''}</span>`).join('')};draw();
   const conv=(from,to)=>{const l=nm.length-1;if(l<0)return;const c=nm[l],i=from.indexOf(c),j=to.indexOf(c);if(i>=0)nm[l]=to[i];else if(j>=0)nm[l]=from[j]};
   $('modal').querySelectorAll('.kk').forEach(b=>b.onclick=()=>{const k=b.dataset.k,f=b.dataset.f;
