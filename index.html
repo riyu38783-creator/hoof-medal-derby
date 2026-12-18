@@ -1338,6 +1338,10 @@ function eligible(h,r){if(h.retired||h.age<2)return false;if(h.owner==='p'&&h.ea
 const CPER=8;  // 調子の波：8レースで1周（上がる→MAX→下がる）
 function condWave(h,rn){if(h.cph==null)h.cph=RI(0,CPER-1);const k=((rn+h.cph)%CPER+CPER)%CPER;
   return [15,35,55,75,92,100,70,40][k]}
+// 上り調子のときは、レースをまたいで上がるのは波の半分だけ。残りの半分はその回に調教すると上がる（h.cup）。2026-12-19 ユーザー指定
+function slotCond(h){const d=condWave(h,S.rn)-condWave(h,S.rn-1);h.cmod=(h.cmod||0)*.4;h.cup=0;if(d>0){h.cmod-=d/2;h.cup=d/2}h.cond=clamp(condWave(h,S.rn)+h.cmod,0,100)}
+// 買ったばかりの馬は上り調子から（今の調子に近い上り側の位置に波を合わせる）
+function startRising(h){const k=h.cond>=65?3:h.cond>=45?2:1;h.cph=((k-S.rn)%CPER+CPER)%CPER;h.cmod=h.cond-condWave(h,S.rn);h.cup=0}
 const condTrend=h=>condWave(h,S.rn+1)-condWave(h,S.rn);
 const toMax=h=>{for(let k=0;k<CPER;k++)if(condWave(h,S.rn+k)===100)return k;return 0};
 const isMax=h=>h.cond>=95;
@@ -1584,7 +1588,7 @@ function tuneFixedOdds(fx){
 function alignCal(g){const L=CAL.length,want=shIdx(g);
   for(let n=0;n<L&&(baseRaceNumber(S.rn)%L+L)%L!==want&&!S.entries.some(e=>e.rn===S.rn);n++){
     const py=yearOf(S.rn);S.rn++;S.trained={};if(yearOf(S.rn)>py)newYear(true);   // 留守中に有馬記念を越えたら（年をまたいだら）2・3歳だけ1歳足す。4歳以上は留守中は歳をとらない（2026-12-18 ユーザー指定）。進むのは最大1年
-    mine().forEach(h=>{h.cmod=(h.cmod||0)*.4;h.cond=clamp(condWave(h,S.rn)+h.cmod,0,100);if(h.wt!=null)h.wt+=h.wt<h.iw+10?1.5:0})}
+    mine().forEach(h=>{slotCond(h);if(h.wt!=null)h.wt+=h.wt<h.iw+10?1.5:0})}
 }
 function buildField(){
   if(!SHARED)return buildField0();
@@ -2234,7 +2238,7 @@ function nextSlot(){
   S.rn++;S.trained={};
   queueBetweenRaceBgm(S.rn);
   if(yearOf(S.rn)>previousYear)newYear();
-  mine().forEach(h=>{h.cmod=(h.cmod||0)*.4;h.cond=clamp(condWave(h,S.rn)+h.cmod,0,100);if(h.wt!=null)h.wt+=h.wt<h.iw+10?1.5:0});
+  mine().forEach(h=>{slotCond(h);if(h.wt!=null)h.wt+=h.wt<h.iw+10?1.5:0});
   if(!SHARED)newMarket();   // 購入画面の馬は毎レース入れ替え（共通レースでは buildField でレース番号が変わったときに入れ替える）
   autoTrain();
   slotStart=performance.now();S.phase='bet';buildField();save();render();
@@ -2276,7 +2280,7 @@ function applyTrain(h,T){
   h.spd=Math.max(h.spd,Math.min(TOP,h.spd+(ps+bs)*PIP*gain));
   h.sta=Math.max(h.sta,Math.min(TOP,h.sta+(pt+bt)*PIP*gain));
   if(ps+pt>0)h.recentTraining=Math.min(12,(h.recentTraining||0)+(ps+pt)/2);
-  {const dc=c<0&&pol==='コンディション'?Math.round(c/2):c;h.cmod=(h.cmod||0)+dc;h.cond=clamp(h.cond+dc,0,100)}
+  {const dc=(c<0&&pol==='コンディション'?Math.round(c/2):c)+(nm!=='放牧'&&h.cup>0?h.cup:0);h.cup=0;h.cmod=(h.cmod||0)+dc;h.cond=clamp(h.cond+dc,0,100)}   // 上り調子の回は調教で残り半分も上がる
   if(nm==='放牧'){
     const recoveryPhase=h.cond>=55?2:h.cond>=35?1:0;
     h.cph=(recoveryPhase-S.rn%CPER+CPER)%CPER;
@@ -2654,7 +2658,7 @@ function pickTrainer(h){
 }
 function buy(id){
   const h=H(id);if(!h||h.owner!=='m'||S.medals<h.price||mine().length>=MAXH)return;
-  S.medals-=h.price;S.buyTot+=h.price;h.cost=h.price;h.owner='p';if(!h.name.startsWith(S.kan))h.name=kanName();   // 買った馬は購入画面に残して「売り切れ」表示（次の入れ替えまで）
+  S.medals-=h.price;S.buyTot+=h.price;h.cost=h.price;h.owner='p';startRising(h);if(!h.name.startsWith(S.kan))h.name=kanName();   // 買った馬は購入画面に残して「売り切れ」表示（次の入れ替えまで）
   addLog(`${h.name}を${h.price}枚で購入`);SFX.buy();save();render();pickTrainer(h);
 }
 function retire(id){
