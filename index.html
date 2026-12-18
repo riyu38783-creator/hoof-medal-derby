@@ -1276,6 +1276,12 @@ addEventListener('storage',e=>{if(e.key===FIXED_PRICE_KEY&&S){applyFixedPrices()
 const peakOf=h=>h.pk??(h.pk=RI(...PEAK_RANGE[h.slow?'超晩成':h.type]));
 const wtTxt=h=>{const d=Math.round(h.wt-h.iw);return `${Math.round(h.wt)}kg（${d>8?'太め':d<-8?'細め':'ちょうど'}）`};
 const TYPES={'早熟':{peak:4,f0:.8,pk:1},'普通':{peak:6,f0:.55,pk:1},'晩成':{peak:9,f0:.33,pk:1.15}};   // peakは目安（実際はpeakOf）
+const RACE_FATIGUE={
+  GI:{condition:20,ability:1.12},
+  GII:{condition:16,ability:1.07},
+  GIII:{condition:14,ability:1.04},
+  OPEN:{condition:12,ability:1},
+};
 const LOSS=.032, AGE_DECL=1.5, PIP=.6, PAY=.92, MAXH=8, BPN=300;  // 賞金1枚あたりの能力低下 / ピーク後の上限低下 / 調教1マス / 払戻率（2026-12-18 に .8 にしたが、伸びが悪かったのは上限のせいだったので .6 に戻した。伸びは trainGain で決める）
 // 騎手：名前・得意脚質・手当て%（賞金から差し引き）。手当てが高いほど腕がいい
 const JOCKS=[['ルメール','先',30],['川田','先',30],['武豊','逃',30],['戸崎','差',20],['横山武','逃',20],['坂井','先',20],['松山','差',20],['横山典','追',20],['岩田望','差',10],['鮫島克','追',10],['西村淳','先',10],['田辺','追',10],['団野','逃',0],['菅原明','先',0],['丹内','逃',0],['永島','差',0]];
@@ -2273,6 +2279,7 @@ function recordTicketStats(r){
 function finish(){
   if(S.phase!=='race'||(!CATCHUP&&(document.hidden||backgroundSlot!==null)))return;
   const r=field.race,o=run.order,n=field.runners.length;
+  const fatigue=RACE_FATIGUE[r.grade]??RACE_FATIGUE.OPEN;
   S.phase='result';
   slotStart=performance.now()-(SLOT-RESULT_T)*1000;
   $('ticker').innerHTML=`<span>${o[0]+1}番 ${esc(rh(field.runners[o[0]]).name)}</span>、ゴールイン！`;
@@ -2289,7 +2296,7 @@ function finish(){
     const sr=S.sires.find(s=>s.id===h.sire);
     if(p&&sr){sr.ey+=p;sr.et+=p;if(pos===0)sr.wins++;if(sr.owner==='p'&&x.pid==null){const fee=Math.max(1,Math.round(p*.1));S.medals+=fee;pl.push(`種付け料収入 +${fee}（${sr.name}産駒）`)}}
     if(x.pid==null)return;
-    h.starts++;h.last=S.rn;h.cmod=(h.cmod||0)-12;h.cond=clamp(h.cond-12,0,100);h.wt-=RI(4,8);h.form=[...(h.form||[]),pos+1].slice(-5);
+    h.starts++;h.last=S.rn;h.cmod=(h.cmod||0)-fatigue.condition;h.cond=clamp(h.cond-fatigue.condition,0,100);h.wt-=RI(4,8);h.form=[...(h.form||[]),pos+1].slice(-5);
     const result={year:yearOf(S.rn),month:monthOf(S.rn),name:r.name,grade:r.grade,dist:r.dist,
       place:pos+1,runners:o.length,prize:p||0,special:r.special};
     h.qualifyingWins??=(h.raceHistory||[]).filter(old=>old.place===1&&!old.special&&old.grade!=='OPEN');
@@ -2297,7 +2304,7 @@ function finish(){
     h.raceHistory=[...(h.raceHistory||[]),result].slice(-12);
     if(pos<3)h.res[pos]++;
     if(p){const jf=Math.round(p*((jkOf(x.jk)||[0,0,0])[2])/100);h.earn+=p;S.medals+=p-jf;S.prizeTot+=p-jf;prizeOf[gi]={p,jf,jk:x.jk,net:p-jf};prizeNet+=p-jf}
-    const note=developAfterRace(h,r);
+    const note=developAfterRace(h,r,fatigue.ability);
     if(pos===0&&r.special){
       const wins=S.specialWon??=[];
       if(!wins.includes(r.special)){wins.push(r.special);pl.push(`★ ${r.name} 初制覇！`)}
@@ -2356,11 +2363,11 @@ function newYear(away){
 function code(s){let h=2166136261;for(const c of s+S.kan){h^=c.charCodeAt(0);h=Math.imul(h,16777619)}return ('HZ-'+(h>>>0).toString(36).toUpperCase()).slice(0,12)}
 
 /* ---------- actions ---------- */
-function developAfterRace(h,r){
+function developAfterRace(h,r,lossMultiplier){
   const peak=peakOf(h), progress=clamp((h.starts-1)/Math.max(1,peak-1),0,1);
   const growth=(1-progress)*R(6,9)*(1+.3*priceQuality(h));
   const protection=clamp(h.recentTraining||0,0,12)*.05;
-  const loss=r.prize[0]*LOSS*R(.85,1.15)*(.04+.96*progress**1.8)*(1-protection);
+  const loss=r.prize[0]*LOSS*lossMultiplier*R(.85,1.15)*(.04+.96*progress**1.8)*(1-protection);
   const spd=h.spd,sta=h.sta;
   h.recentTraining=0;
   if(h.starts>peak){
