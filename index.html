@@ -1129,12 +1129,13 @@ function prizeOf(name,grade,cond){const young=/^[23]歳/.test(cond);
   const listed=grade==='GI'?GI_PRIZES[name]:null;
   const w=listed?.[0]??(grade==='GI'?500:grade==='GII'?(young?150:200):grade==='GIII'?(cond.startsWith('2歳')?80:100):60);
   return [w,listed?.[1]??Math.round(w*.4/10)*10,0]}
-// レース設定.js（レース設定.html で作る）の賞金・出走条件・賞金制限で上書きする。空欄の項目は下の自動の値
+// レース設定.js（レース設定.html で作る）のグレード・賞金・出走条件・賞金制限で上書きする。空欄の項目は下の自動の値
 const RACE_CONDS=['2歳','2歳牝','2歳牡','3歳','3歳牝','3上','3上牝','4上'];
 const raceDefault=(name,grade,cond)=>({prize:prizeOf(name,grade,cond),
   minE:grade==='GI'?(BIG_GI.includes(name)?500:/^2歳/.test(cond)?0:/^3歳/.test(cond)?150:300):grade==='GII'&&!/^[23]歳/.test(cond)?50:0});
+const RACE_GRADES=['GI','GII','GIII','OPEN'];
 const CAL=CAL_SRC.map(([mon,name,grade,dist,dir,cond])=>{const o=(window.RACE_SETTINGS||{})[name]||{},n=v=>v!==''&&v!=null&&Number.isFinite(+v)&&+v>=0?Math.round(+v):null;
-  if(RACE_CONDS.includes(o.cond))cond=o.cond;const d=raceDefault(name,grade,cond);
+  if(RACE_GRADES.includes(o.grade))grade=o.grade;if(RACE_CONDS.includes(o.cond))cond=o.cond;const d=raceDefault(name,grade,cond);
   return {mon,name,grade,dist,dir,cond,prize:[n(o.p1)??d.prize[0],n(o.p2)??d.prize[1],0],minE:n(o.minE)??d.minE}});
 
 const FIELD={OPEN:6,GIII:6,GII:7,GI:8};   // 出走頭数：G3・OPENは6頭、G2は7頭、G1は8頭
