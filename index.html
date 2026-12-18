@@ -1055,6 +1055,7 @@ button:disabled{box-shadow:none}
 
 <script src="固定出走馬.js?v=4e9aa643"></script>
 <script src="レース設定.js?v=3553bf5a"></script>
+<script src="馬の条件.js?v=8767fc92"></script>
 <script>
 {
 const $=id=>document.getElementById(id);
@@ -1154,11 +1155,11 @@ const POLS=['バランス','スピード重視','スタミナ重視'];
 const WT={'放牧':6,'馬なり':-1,'強め':-2,'一杯':-4,'芝コース':-2,'ダート':-3,'ウッドチップ':-2,'坂路':-4,'併せ馬':-3,'プール':-1,'休養':6,'スペシャル':-1};
 const STA_K=27,RACE_VAR=.10;
 const Lof=sta=>500+sta*STA_K;   // スタミナで持つ距離
-const aptOf=h=>{if(h.apt)return h.apt;const L=Lof(h.sta);return L<1500?'短距離':L<1900?'マイル':L<2300?'中距離':'長距離'};
+const aptOf=h=>{if(h.apt)return h.apt;const L=Lof(Math.min(100,h.sta));return L<1500?'短距離':L<1900?'マイル':L<2300?'中距離':'長距離'};
 // 超晩成馬（ユーザー指定の固定リスト）。表向きは「晩成」、裏でピーク10〜20戦・初期能力低め。右は得意距離
 const SLOW_HORSES=[['アーサー','中'],['エンドレス','長'],['オマットサン','長'],['キャンドル','長'],['ゴンザレス','中'],['ザンディグ','中'],['ストライカー','中'],['スネーク','中'],['スパーク','短'],['ティアラ','長'],['トリプル','中'],['ハーモニー','長'],['パルサー','中'],['ピーナッツ','中'],['ビッグバン','中'],['フィスト','中'],['フロンティア','短'],['プレストン','中'],['ポセイドン','短'],['マッスル','長'],['ランキング','短'],['ワシントン','中']];
 // 固定の育成馬（ユーザー指定）：[馬名,成長タイプ,得意距離]。成長タイプは表示どおりで能力も通常
-const FIXED_HORSES=[['エッジ','普通','短'],['エレガント','普通','短'],['オースチン','晩成','中'],['ガイア','普通','短'],['キング','晩成','中'],['クリスチャン','晩成','長'],['スウィート','普通','短'],['ストライク','普通','短'],['セバスチャン','普通','中'],['テイカー','普通','短'],['テンシ','普通','短'],['ドスコイ','晩成','中'],['ドラゴン','晩成','長'],['ニンジャ','普通','中'],['ハムエッグ','晩成','長'],['ファンク','普通','短'],['フォーリー','早熟','短'],['ブラック','普通','中'],['プリチー','普通','短'],['ミラージュ','普通','中'],['メルシー','普通','中'],['ラッシュ','普通','短'],['リキシ','晩成','中'],['ワクチン','早熟','短'],['カスケード','早熟','長'],['サウザンド','普通','中'],['ウィクトリー','普通','中'],['ギャンブル','普通','中'],['ステータス','普通','長'],['パスポート','普通','長'],['フェニックス','晩成','長'],['ネプチューン','普通','短'],['ブライアン','普通','長'],['ポップスター','早熟','中'],['デジャヴー','普通','長'],['トップガン','普通','短'],['ミステリー','早熟','中'],['ファビラス','普通','長'],['フェザー','普通','中'],['ブラボー','普通','長'],['ワールド','早熟','短'],['アマゾネス','普通','短'],['エリザベス','普通','中'],['サイレンス','普通','中'],['シークレット','普通','中'],['シャトル','普通','短'],['スラッガー','普通','長'],
+const FIXED_HORSES=[['エッジ','普通','短'],['エレガント','普通','短'],['オースチン','晩成','中'],['ガイア','普通','短'],['キング','晩成','中'],['クリスチャン','晩成','長'],['スウィート','普通','短'],['ストライク','普通','短'],['セバスチャン','普通','中'],['テイカー','普通','短'],['テンシ','普通','短'],['ドスコイ','晩成','中'],['ドラゴン','晩成','長'],['ニンジャ','普通','中'],['ハムエッグ','晩成','長'],['ファンク','普通','短'],['フォーリー','早熟','短'],['ブラック','普通','中'],['プリチー','普通','短'],['ミラージュ','普通','中'],['メルシー','普通','中'],['ラッシュ','普通','短'],['リキシ','晩成','中'],['ワクチン','早熟','短'],['カスケード','早熟','長'],['サウザンド','普通','中'],['ウィクトリー','普通','中'],['ギャンブル','普通','中'],['ステータス','普通','長'],['パスポート','普通','長'],['フェニックス','晩成','長'],['ネプチューン','普通','短'],['ブライアン','普通','長'],['ポップスター','早熟','中'],['デジャヴー','普通','長'],['トップガン','普通','短'],['ミステリー','早熟','中'],['ファビラス','普通','長'],['フェザー','普通','中'],['ブラボー','普通','長'],['ワールド','早熟','短'],['アマゾネス','普通','短'],['エリザベス','普通','中'],['サイレンス','普通','中'],['シークレット','普通','中'],['シャトル','普通','短'],['スラッガー','普通','長'],['ドリーム','早熟','中'],
   ...SLOW_HORSES.map(([n,a])=>[n,'晩成',a,1]),
   // 成長タイプ・得意距離が分からない馬（ユーザー指定）：出るたびにふつうの馬と同じくランダム
   ...['アンジェラス','ウィンズ','コンコルド','ジャスティス','スペシャル','ダーク','タイフーン','ダイヤモンド','チャンピオン','トゥルース','トップロード','ドットコム','ナチュラル','ファンシー','フェアリー','フォーチュン','ブライト','ブラッド','フレッシュ','ホーク','マキシマム','マジェスタ','マックス','ミラクルオッズ','メダリスト','ライデン','リージェント','リターン','ロケット','ロック','ワンダー'].map(n=>[n,null,null])];
@@ -1166,7 +1167,7 @@ const FIXED_HORSES=[['エッジ','普通','短'],['エレガント','普通','�
 const FIXED_LOOK={'カスケード':{sex:'牡',coat:'鹿毛'},'サウザンド':{sex:'牝',coat:'栗毛'}};
 // 名前だけの馬の条件。馬の条件設定.html で決めて localStorage に保存。成長タイプと得意距離の両方が決まった馬だけ購入画面に出る
 const FIXED_TRAIT_KEY='hizume-fixed-traits';
-const fixedTraits=()=>{try{return JSON.parse(localStorage.getItem(FIXED_TRAIT_KEY)||'{}')||{}}catch(e){return {}}};
+const fixedTraits=()=>{let ls={};try{ls=JSON.parse(localStorage.getItem(FIXED_TRAIT_KEY)||'{}')||{}}catch(e){}const f=window.FIXED_TRAITS||{};return Object.keys(f).length?f:ls};   // 馬の条件.js（馬の条件設定.html で作る。スマホ版にも入る）が正。空なら前の版のブラウザ保存
 const fixedPool=()=>{const tr=fixedTraits();return FIXED_HORSES.map(x=>{if(x[1])return x;const t=tr[x[0]];if(!t||!['短','中','長'].includes(t.apt)||!['早熟','普通','晩成','超晩成'].includes(t.type))return x;return t.type==='超晩成'?[x[0],'晩成',t.apt,1]:[x[0],t.type,t.apt]})};
 const fixedLook=nm=>{const t=fixedTraits()[nm]||{},o={...FIXED_LOOK[nm]};if(t.sex==='牡'||t.sex==='牝')o.sex=t.sex;if(COATS.includes(t.coat))o.coat=t.coat;return o};
 const SLOW_F0=.22,SLOW_APT={'短':'短距離','中':'中距離','長':'長距離'},SLOW_CT={'短':[28,36],'中':[56,66],'長':[72,90]};
@@ -1175,14 +1176,14 @@ const PEAK_RANGE={'超早熟':[2,4],'早熟':[3,5],'普通':[5,8],'晩成':[8,10
 // 固定育成馬の購入価格。メダル設定.html で決めて localStorage に保存（空欄＝通常の計算）
 const FIXED_PRICE_KEY='hizume-fixed-prices';
 // ユーザーが決めた購入枚数（2026-12-17 に Chrome のメダル設定から書き込み。メダル設定.html で別の枚数を保存すればそちらが優先）
-const FIXED_PRICE_DEF={'アーサー':60,'エンドレス':40,'オマットサン':260,'キャンドル':60,'ゴンザレス':180,'ザンディグ':90,'ストライカー':70,'スネーク':75,'スパーク':80,'ティアラ':100,'トリプル':60,'ハーモニー':25,'パルサー':70,'ピーナッツ':40,'ビッグバン':120,'フィスト':50,'フロンティア':120,'プレストン':200,'ポセイドン':200,'マッスル':210,'ランキング':240,'ワシントン':260,'フォーリー':40,'ワクチン':20,'カスケード':70,'ポップスター':75,'ミステリー':25,'ワールド':240,'エッジ':30,'エレガント':20,'ガイア':80,'スウィート':30,'ストライク':80,'セバスチャン':50,'テイカー':40,'テンシ':40,'ニンジャ':60,'ファンク':60,'ブラック':90,'プリチー':50,'ミラージュ':130,'メルシー':30,'ラッシュ':100,'サウザンド':185,'ウィクトリー':110,'ギャンブル':240,'ステータス':220,'パスポート':200,'ネプチューン':180,'ブライアン':220,'デジャヴー':30,'トップガン':240,'ファビラス':180,'フェザー':80,'ブラボー':80,'アマゾネス':140,'エリザベス':220,'サイレンス':300,'シークレット':160,'シャトル':180,'スラッガー':100,'オースチン':120,'キング':270,'クリスチャン':140,'ドスコイ':75,'ドラゴン':100,'ハムエッグ':70,'リキシ':180,'フェニックス':120};
-const fixedPrice=nm=>{let v=0;try{v=+JSON.parse(localStorage.getItem(FIXED_PRICE_KEY)||'{}')[nm]}catch(e){}return v>0?Math.round(v):FIXED_PRICE_DEF[nm]??null};
+const FIXED_PRICE_DEF={'アーサー':60,'エンドレス':40,'オマットサン':260,'キャンドル':60,'ゴンザレス':180,'ザンディグ':90,'ストライカー':70,'スネーク':75,'スパーク':80,'ティアラ':100,'トリプル':60,'ハーモニー':25,'パルサー':70,'ピーナッツ':40,'ビッグバン':120,'フィスト':50,'フロンティア':120,'プレストン':200,'ポセイドン':200,'マッスル':210,'ランキング':240,'ワシントン':260,'フォーリー':40,'ワクチン':20,'カスケード':70,'ポップスター':25,'ミステリー':25,'ワールド':240,'エッジ':30,'エレガント':20,'ガイア':80,'スウィート':30,'ストライク':80,'セバスチャン':50,'テイカー':40,'テンシ':40,'ニンジャ':60,'ファンク':60,'ブラック':90,'プリチー':50,'ミラージュ':130,'メルシー':30,'ラッシュ':100,'サウザンド':185,'ウィクトリー':110,'ギャンブル':240,'ステータス':220,'パスポート':200,'ネプチューン':180,'ブライアン':220,'デジャヴー':30,'トップガン':240,'ファビラス':180,'フェザー':80,'ブラボー':80,'アマゾネス':140,'エリザベス':220,'サイレンス':300,'シークレット':160,'シャトル':180,'スラッガー':100,'オースチン':120,'キング':270,'クリスチャン':140,'ドスコイ':75,'ドラゴン':100,'ハムエッグ':70,'リキシ':180,'フェニックス':120,'ドリーム':180};
+const fixedPrice=nm=>{let v=0;try{v=+JSON.parse(localStorage.getItem(FIXED_PRICE_KEY)||'{}')[nm]}catch(e){}const t=+(fixedTraits()[nm]?.price);return v>0?Math.round(v):t>0?Math.round(t):FIXED_PRICE_DEF[nm]??null};
 const applyFixedPrices=()=>{if(!S)return;S.horses.filter(h=>h.owner==='m'&&h.fixedName).forEach(h=>{const v=fixedPrice(h.fixedName);h.price=v??h.basePrice??h.price})};
 addEventListener('storage',e=>{if(e.key===FIXED_PRICE_KEY&&S){applyFixedPrices();save();render()}});
 const peakOf=h=>h.pk??(h.pk=RI(...PEAK_RANGE[h.slow?'超晩成':h.type]));
 const wtTxt=h=>{const d=Math.round(h.wt-h.iw);return `${Math.round(h.wt)}kg（${d>8?'太め':d<-8?'細め':'ちょうど'}）`};
 const TYPES={'早熟':{peak:4,f0:.8,pk:1},'普通':{peak:6,f0:.55,pk:1},'晩成':{peak:9,f0:.33,pk:1.15}};   // peakは目安（実際はpeakOf）
-const LOSS=.032, AGE_DECL=1.5, PIP=.6, PAY=.92, MAXH=8, BPN=300;  // 賞金1枚あたりの能力低下 / ピーク後の上限低下 / 調教1マス / 払戻率
+const LOSS=.032, AGE_DECL=1.5, PIP=.8, PAY=.92, MAXH=8, BPN=300;  // 賞金1枚あたりの能力低下 / ピーク後の上限低下 / 調教1マス / 払戻率（調教1マスは2026-12-18 ユーザー「伸びが悪い」で .6→.8）
 // 騎手：名前・得意脚質・手当て%（賞金から差し引き）。手当てが高いほど腕がいい
 const JOCKS=[['ルメール','先',30],['川田','先',30],['武豊','逃',30],['戸崎','差',20],['横山武','逃',20],['坂井','先',20],['松山','差',20],['横山典','追',20],['岩田望','差',10],['鮫島克','追',10],['西村淳','先',10],['田辺','追',10],['団野','逃',0],['菅原明','先',0],['丹内','逃',0],['永島','差',0]];
 const JOCK=JOCKS.map(j=>j[0]),jkOf=n=>JOCKS.find(j=>j[0]===n);
@@ -1286,7 +1287,7 @@ const H=id=>S.horses.find(h=>h.id===id);
 const rh=x=>x.pid!=null?H(x.pid):x;           // runner → horse
 const waku=(i,n)=>{if(n<=8)return i;const s=16-n;return i<s?i:s+Math.floor((i-s)/2)};
 const arrow=c=>c>=80?['↑','#ff5050']:c>=62?['↗','#ff9a3c']:c>=42?['→','#f5c542']:c>=25?['↘','#5fb4ff']:['↓','#b07cff'];
-const distOK=h=>Math.round(Lof(h.sta)/100)*100;
+const distOK=h=>Math.round(Lof(Math.min(100,h.sta))/100)*100;
 const PRICE_K=6.3;
 const capPrice=(cap,type)=>Math.max(50,Math.round(48*PRICE_K*TYPES[type].pk*Math.exp((cap-60)*.072)/10)*10);
 const MARKET_PRICE_MIN=20,MARKET_PRICE_MAX=330;
@@ -1469,12 +1470,14 @@ function simTop3(P,n,D,out){
   out[0]=a;out[1]=b2;out[2]=c;
 }
 // 裏20.20：コンディション0（ほぼ）で能力が上限いっぱいの馬は、調子の影響を受けず末脚20・根性20になる
-const isUra=h=>h.cs!=null&&h.cond<=3&&h.spd>=h.cs-1.5&&h.sta>=h.ct-1.5;
+const isUra=h=>h.cs!=null&&h.cond<=3&&h.spd>=TOP-1.5&&h.sta>=TOP-1.5;
 const condF=c=>.5+.5*clamp(c,0,100)/100;   // 調子50%では能力を75%に補正
+// 自分の馬の能力は裏で TOP(=200) まで上がる。走るとき・ゲージは 能力×調子補正 を100で頭打ち（200あれば調子0でも満タン）。2026-12-18 ユーザー指定
+const TOP=200,eff=(v,cf=1)=>Math.min(100,v*cf);
 const abilityFactor=(h,ura=isUra(h))=>ura?1:condF(h.cond);
 function prep(rs,forOdds,js){const n=rs.length,F=()=>new Float64Array(n),P={v0:F(),L:F(),b:F(),g:F(),sty:new Int8Array(n),cm:F()};
   rs.forEach((h,i)=>{const ura=!forOdds&&isUra(h),cf=abilityFactor(h,ura);
-    P.v0[i]=16+h.spd*cf*.034;P.L[i]=Lof(h.sta*cf);P.b[i]=ura?20:h.b;P.g[i]=ura?20:h.g;P.sty[i]=STYLES.indexOf(h.style);
+    P.v0[i]=16+eff(h.spd,cf)*.034;P.L[i]=Lof(eff(h.sta,cf));P.b[i]=ura?20:h.b;P.g[i]=ura?20:h.g;P.sty[i]=STYLES.indexOf(h.style);
     P.cm[i]=.99+(js?jkBoost(js[i],h):0)-(h.wt?Math.max(0,Math.abs(h.wt-h.iw)-8)*1.5:0)*.0003});return P}
 function simRace(rs,D,record,js){
   const traj=record?[]:null,lanes=record?[]:null,blocked=record?[]:null;
@@ -1519,7 +1522,7 @@ function forecast(){
   const n=field.runners.length,M=['◎','○','▲','△','×'];
   field.marks=field.runners.map(()=>['','','']);
   for(let k=0;k<3;k++){const sc=field.cnt.単勝.map(c=>Math.log((c+.5)/field.N)+R(-.9,.9));const ord=sc.map((v,i)=>[v,i]).sort((a,b)=>b[0]-a[0]);ord.slice(0,5).forEach(([v,i],r)=>field.marks[i][k]=M[r])}
-  field.cmt=field.runners.map((x,i)=>{const h=rh(x),L=Lof(h.sta),D=field.race.dist,f=(h.form||[]).slice(-2),c=[];
+  field.cmt=field.runners.map((x,i)=>{const h=rh(x),L=Lof(Math.min(100,h.sta)),D=field.race.dist,f=(h.form||[]).slice(-2),c=[];
     if(h.cond>=80)c.push('調子上昇','気配抜群');if(h.cond<35)c.push('仕上り一息','調子落ち');
     if(D>L*1.45)c.push('距離長い');if(L>D*1.9)c.push('距離短い');if(Math.abs(D-L)<250)c.push('距離ぴったり');
     if(f.length===2&&f[0]===1&&f[1]===1)c.push('連勝中');if(field.pop[i]===1)c.push('力上位','本命');if(field.pop[i]>=n-1)c.push('一発あるか','穴馬');
@@ -1537,7 +1540,7 @@ function tuneFav(){
   const mine=field.runners.map((x,i)=>i).filter(i=>field.runners[i].pid!=null);if(!mine.length)return;
   // 自馬の能力（SPEED とスタミナの平均×調子）で人気の目安を決める。賞金が大きいほど厳しい（2026-12-18 ユーザー指定。距離には合わせない）
   const line=popLine(r);{
-    const a=Math.max(...mine.map(i=>{const h=rh(field.runners[i]);return h?(h.spd+h.sta)/2*abilityFactor(h):0}));
+    const a=Math.max(...mine.map(i=>{const h=rh(field.runners[i]);return h?(eff(h.spd,abilityFactor(h))+eff(h.sta,abilityFactor(h)))/2:0}));
     const target=Math.max(1,Math.round(1+(line[0]-a)*2/(line[0]-line[1])));
     for(let k=0;k<20&&!mine.some(i=>field.pop[i]<=target);k++){
       field.runners.forEach((c,i)=>{if(c.cpu&&!c.superReal&&field.pop[i]>=target&&mine.every(m=>field.pop[i]<field.pop[m])){c.spd=clamp(c.spd-4,15,100);c.sta=clamp(c.sta-4,15,100)}});
@@ -1892,6 +1895,7 @@ const VOL_STEPS=[0,.1,.25,.45,.7,1];
 let volLevel=(v=>v===''||v==null||isNaN(+v)?(localStorage.getItem('hizume-mute')==='1'?0:5):clamp(Math.round(+v),0,5))(localStorage.getItem('hizume-vol'));
 const volGain=()=>VOL_STEPS[volLevel]||0;
 {const NativeAudio=window.Audio,live=[];window.Audio=function(src){const a=new NativeAudio(src);a.volume=volGain()||0;live.push(a);if(live.length>40)live.shift();return a};window.Audio.prototype=NativeAudio.prototype;window.__setAudioVolume=()=>live.forEach(a=>{a.volume=volGain()||0})}
+const localRecordedAudio=location.protocol==='file:';
 const SFX=(()=>{let ac=null,mute=volLevel===0,crowd=null,master=null;
   let trainingClip,buttonClip,cheerSources=[];
   const A=()=>{if(mute)return null;if(!ac){try{ac=new (window.AudioContext||window.webkitAudioContext)();master=ac.createGain();master.gain.value=volGain();master.connect(ac.destination)}catch(e){return null}}if(ac.state==='suspended')ac.resume();return ac};
@@ -1907,12 +1911,14 @@ const SFX=(()=>{let ac=null,mute=volLevel===0,crowd=null,master=null;
     get mute(){return mute},toggle(keepStore){mute=!mute;if(keepStore!==true){localStorage.setItem('hizume-mute',mute?'1':'0');if(!mute&&volLevel===0){volLevel=3;localStorage.setItem('hizume-vol','3');window.__setAudioVolume();if(master&&ac)master.gain.value=volGain()}else if(mute){localStorage.setItem('hizume-vol','0');volLevel=0}}if(trainingClip)trainingClip.muted=mute;if(mute){buttonClip?.pause();this.crowdStop();for(const source of cheerSources)source.s.stop();cheerSources=[]}},
     trainRecorded(success,fallback){
       if(mute)return;
+      if(!localRecordedAudio){fallback();return}
       trainingClip?.pause();
       trainingClip=new Audio(success?'assets/確定音源/調教_成功.mp3':'assets/確定音源/調教_普通.mp3');
       trainingClip.play().catch(fallback);
     },
     click(){
       if(mute)return;
+      if(!localRecordedAudio){tone(1400,0,.05,'square',.05);return}
       buttonClip ||= new Audio('assets/確定音源/ボタン音.mp3');
       buttonClip.currentTime=0;
       buttonClip.play().catch(()=>tone(1400,0,.05,'square',.05));
@@ -1986,6 +1992,7 @@ function playBetweenRaceBgm(){
   betweenRaceBgm.play().catch(()=>{}); // Retry on the next user gesture if autoplay is blocked.
 }
 function queueBetweenRaceBgm(rn){
+  if(!localRecordedAudio)return;
   const r=raceOf(rn),source=BETWEEN_RACE_AUDIO[r.name]||BETWEEN_RACE_AUDIO[r.grade];
   if(!source){stopBetweenRaceBgm();return}
   if(betweenRaceBgmRace!==rn){
@@ -2068,7 +2075,7 @@ function startRace(){
     if(run.tick<run.traj.length-1){if(!run.rq){run.rq=1;requestAnimationFrame(t=>{if(run)run.rq=0;step(t)})}}else finish();
   };
   const pendingRun=run;
-  const intro=new Audio(field.race.grade==='GI'?'assets/確定音源/G1専用_ゲート音.mp3':'assets/確定音源/OPEN・G3・G2共通_ゲート音.mp3');
+  const intro=new Audio(!localRecordedAudio?undefined:field.race.grade==='GI'?'assets/確定音源/G1専用_ゲート音.mp3':'assets/確定音源/OPEN・G3・G2共通_ゲート音.mp3');
   const loadingStart=performance.now();
   let fallbackTimer, loadingDuration=5, endRequested=false;
   const animateLoading=()=>{
@@ -2109,11 +2116,12 @@ function startRace(){
   $('snd').addEventListener('click',syncIntroMute);
   intro.addEventListener('pause',()=>$('snd').removeEventListener('click',syncIntroMute),{once:true});
   fallbackTimer=setTimeout(finishIntro,15000);
-  intro.play().catch(()=>{
+  const useSynthIntro=()=>{
     if(run!==pendingRun||Number.isFinite(run.t0))return;
     SFX.fanfare();
     finishIntro();
-  });
+  };
+  if(localRecordedAudio)intro.play().catch(useSynthIntro);else useSynthIntro();
   // rAFが止まる環境でも動くように保険
   const guard=setInterval(()=>{if(run!==pendingRun||S.phase!=='race'){clearInterval(guard);$('snd').removeEventListener('click',syncIntroMute);return}if(Number.isFinite(run.t0)&&!run.rq&&performance.now()-(run.lastF||0)>120)step(performance.now())},60);
 }
@@ -2244,7 +2252,7 @@ function code(s){let h=2166136261;for(const c of s+S.kan){h^=c.charCodeAt(0);h=M
 /* ---------- actions ---------- */
 function developAfterRace(h,r){
   const peak=peakOf(h), progress=clamp((h.starts-1)/Math.max(1,peak-1),0,1);
-  const growth=(1-progress)*R(3,4.5)*(1+.3*priceQuality(h));
+  const growth=(1-progress)*R(6,9)*(1+.3*priceQuality(h));
   const protection=clamp(h.recentTraining||0,0,12)*.05;
   const loss=r.prize[0]*LOSS*R(.85,1.15)*(.04+.96*progress**1.8)*(1-protection);
   const spd=h.spd,sta=h.sta;
@@ -2253,18 +2261,20 @@ function developAfterRace(h,r){
     h.cs=Math.max(15,h.cs-AGE_DECL);
     h.ct=Math.max(15,h.ct-AGE_DECL);
   }
-  h.spd=clamp(spd+growth-loss/2,0,h.cs);
-  h.sta=clamp(sta+growth-loss/2,0,h.ct);
+  h.spd=clamp(spd+growth-loss/2,0,Math.max(TOP,spd));
+  h.sta=clamp(sta+growth-loss/2,0,Math.max(TOP,sta));
   const delta=h.spd+h.sta-spd-sta;
   return Math.abs(delta)<.05?'':delta>0?`能力成長 +${delta.toFixed(1)}`:`疲れ 能力−${(-delta).toFixed(1)}`;
 }
+// 調教の伸び：ピークの6割まではいちばん伸び、ピークに近づくほど、ピークを過ぎるほど伸びにくい（ピークの2倍で底）。高い馬は少し多め
+function trainGain(h){const pk=Math.max(1,peakOf(h)),p=h.starts/pk,g0=clamp(26/pk,2.6,7);   // ピークが早い馬ほど1回の伸びが大きい（ピーク前の調教回数が少ないので）
+  const g=p<.6?g0:p<1?g0-(p-.6)/.4*(g0-1.5):Math.max(.3,1.5-(p-1)*1.2);return g*(1+.25*priceQuality(h))}
 function applyTrain(h,T){
   const [nm,cost,ps,pt,c]=T;
   const pol=TRN[h.tr]?TRN[h.tr].pol:S.stable;const bs=pol==='スピード'&&ps?1:0,bt=pol==='スタミナ'&&pt?1:0;
-  const progress=clamp(h.starts/Math.max(1,peakOf(h)),0,1);
-  const gain=h.starts<=peakOf(h)?1.15+(0.25+.5*priceQuality(h))*progress+.25*priceQuality(h):1;
-  h.spd=Math.min(h.cs,h.spd+(ps+bs)*PIP*gain);
-  h.sta=Math.min(h.ct,h.sta+(pt+bt)*PIP*gain);
+  const gain=trainGain(h);
+  h.spd=Math.max(h.spd,Math.min(TOP,h.spd+(ps+bs)*PIP*gain));
+  h.sta=Math.max(h.sta,Math.min(TOP,h.sta+(pt+bt)*PIP*gain));
   if(ps+pt>0)h.recentTraining=Math.min(12,(h.recentTraining||0)+(ps+pt)/2);
   {const dc=c<0&&pol==='コンディション'?Math.round(c/2):c;h.cmod=(h.cmod||0)+dc;h.cond=clamp(h.cond+dc,0,100)}
   if(nm==='放牧'){
@@ -2287,7 +2297,7 @@ function train(id,i){
 }
 function trainFx(h,T,b0){
   const d={spd:h.spd-b0.spd,sta:h.sta-b0.sta,cond:h.cond-b0.cond};
-  const capped=d.spd<.05&&d.sta<.05&&T[2]+T[3]>0;const g=(d.spd+d.sta)/PIP;const nst=T[0]==='放牧'?0:capped?1:clamp(Math.round(g*.7+R(-.6,.6)),1,5);
+  const capped=d.spd<.05&&d.sta<.05&&T[2]+T[3]>0;const kk=PIP*Math.max(1,trainGain(h)/1.6),g=(d.spd+d.sta)/kk;/* 星・マスは伸びが大きい時期でも前と同じくらいに */const nst=T[0]==='放牧'?0:capped?1:clamp(Math.round(g*.7+R(-.6,.6)),1,5);
   const success=nst>=4;
   const playDefaultSound=()=>{
     if(T[0]==='放牧')SFX.trainRest();
@@ -2301,8 +2311,8 @@ function trainFx(h,T,b0){
   else playDefaultSound();
   const run=ui.slopeRun={horseId:h.id,race:S.rn,start:performance.now(),before:b0,kind:T[0],success,
     duration:TRAINING_TIMING[T[0]].duration,
-    speed:clamp(Math.ceil(d.spd/PIP-1e-6),0,5),
-    stamina:clamp(Math.ceil(d.sta/PIP-1e-6),0,5)};
+    speed:clamp(Math.ceil(d.spd/kk-1e-6),0,5),
+    stamina:clamp(Math.ceil(d.sta/kk-1e-6),0,5)};
   renderIk();
   if(published)setTimeout(()=>{
     if(ui.slopeRun===run&&!$('ik').hidden&&ui.sub==='train')playDefaultSound();
@@ -2741,7 +2751,7 @@ function staffSay(h){
   if(dw<-9)return ['staff_groom','体が細くなってます。放牧で体重を戻しましょう。'];
   if(dw>9)return ['staff_assistant','少し太め残り。しっかり乗り込みましょう。'];
   if(peakLeft(h)>0)return ['staff_trainer',`まだ伸び盛り。あと${peakLeft(h)}戦でピークだ。`];
-  if(h.spd<h.cs-1||h.sta<h.ct-1)return ['staff_assistant','能力が落ちてきてます。坂路でしっかり戻しましょう！'];
+  if(eff(h.spd)<Math.min(100,h.cs)-1||eff(h.sta)<Math.min(100,h.ct)-1)return ['staff_assistant','能力が落ちてきてます。坂路でしっかり戻しましょう！'];
   return ['staff_secretary','いい状態です。このままキープしましょう。'];
 }
 const EK=[1,2,3,4,5,6];
