@@ -1038,6 +1038,41 @@ button:disabled{box-shadow:none}
   box-shadow:inset 0 1px 0 #fff6,0 1px 2px #0008;font-weight:900;line-height:1;
 }
 .mybets .bet-pair{white-space:nowrap}
+/* GIタイトルの金枠と、トロフィー台座の上で中央に揃えたレース名 */
+#ik .stable-data.user-skin-red .gi-panel{
+  border-color:#edc97f;
+  box-shadow:inset 0 0 0 2px #6d4525,inset 0 0 0 3px #d5a45f,0 2px 6px #17080d99;
+}
+#ik .stable-data.user-skin-red .gi-panel h4{
+  text-align:center;
+  color:#fff1c2;
+  background:linear-gradient(100deg,#392018,#6f3d2a 50%,#392018)!important;
+  box-shadow:inset 0 -1px #eccb88;
+}
+#ik .gi-panel .gi-wall>span{
+  writing-mode:horizontal-tb;
+  padding:0;
+  border:1px solid #bd9357;
+  border-radius:4px;
+}
+#ik .gi-panel .gi-wall>span:not(.won){border-color:#ad854d}
+#ik .gi-panel .gi-wall .gi-title{
+  position:absolute;
+  inset:3px 1px 12px;
+  display:grid;
+  place-items:center;
+  writing-mode:vertical-rl;
+  text-orientation:upright;
+  text-align:center;
+  font-size:8px;
+  line-height:1.1;
+  overflow-wrap:anywhere;
+}
+#ik .gi-panel .gi-wall>span.won{
+  border-color:#fff1ab;
+  background:linear-gradient(125deg,#a9651e,#f0c46b 24%,#fff1b6 49%,#cb862a 84%,#f5cf7c);
+  box-shadow:inset 0 0 0 1px #a66627,inset 0 0 0 2px #fff3b8,0 0 5px #ffbd4cbb;
+}
 </style>
 
 
@@ -1092,7 +1127,7 @@ function catchUp(){
       if(S.bets.length)out.push(`${field.race.name}　馬券の払戻 ${S.bets.reduce((a,b)=>a+(b.got||0),0)}枚`)}
     const pending=S.entries.some(e=>e.rn>S.rn);
     if(!need&&!done&&!pending)break;
-    run=null;S.phase='result';nextSlot();slots--;
+    run=null;S.phase='result';nextSlot(true);slots--;
   }}finally{CATCHUP=false;run=null}
   if(field?.shared&&S.phase==='bet'&&!S.bets.length){field.g=null;buildField();save()}   // 消化のあと、暦を今の共通レースに合わせ直す
   return out;
@@ -1585,8 +1620,14 @@ function tuneFixedOdds(fx){
 }
 // 育成の暦を共通レースに合わせる（2026-12-18 ユーザー指定）。暦の位置が共通レース g と同じになるまで進める。
 // 出走登録がある回では止まる（登録したレースは飛ばさない）。特別競走の回も通り過ぎる。年をまたいだら1年進める（2026-12-18 ユーザー指定）。
-function alignCal(g){const L=CAL.length,want=shIdx(g);
-  for(let n=0;n<L&&(baseRaceNumber(S.rn)%L+L)%L!==want&&!S.entries.some(e=>e.rn===S.rn);n++){
+function alignedRaceNumber(rn,g){
+  const want=shIdx(g);
+  for(let n=0;n<CAL.length&&baseRaceNumber(rn)%CAL.length!==want&&!S.entries.some(e=>e.rn===rn);n++)rn++;
+  return rn;
+}
+function alignCal(g){
+  const end=alignedRaceNumber(S.rn,g);
+  while(S.rn<end){
     const py=yearOf(S.rn);S.rn++;S.trained={};if(yearOf(S.rn)>py)newYear(true);   // 留守中に有馬記念を越えたら（年をまたいだら）2・3歳だけ1歳足す。4歳以上は留守中は歳をとらない（2026-12-18 ユーザー指定）。進むのは最大1年
     mine().forEach(h=>{slotCond(h);if(h.wt!=null)h.wt+=h.wt<h.iw+10?1.5:0})}
 }
@@ -2011,6 +2052,7 @@ document.addEventListener('click',playBetweenRaceBgm);
 
 function elapsed(){return (performance.now()-slotStart)/1000}
 function tick(){
+  if(resumeCheck){resumeCheck();return}
   if(!S||!field)return;
   const e=elapsed();
   if(S.phase==='bet'&&e>=BET_T)startRace();
@@ -2232,12 +2274,12 @@ function finish(){
   $('res').hidden=false;$('mybets').hidden=true;$('rcard2').hidden=true;$('rinfo').hidden=true;
   save();render();
 }
-function nextSlot(){
+function nextSlot(away=false){
   run=null;$('res').hidden=true;$('res').classList.remove('big');$('mybets').hidden=true;$('rcard2').hidden=true;$('rinfo').hidden=true;$('ticker').textContent='';if(ui.prev){ui.mode=ui.prev;ui.prev=null}
   const previousYear=yearOf(S.rn);
   S.rn++;S.trained={};
   queueBetweenRaceBgm(S.rn);
-  if(yearOf(S.rn)>previousYear)newYear();
+  if(yearOf(S.rn)>previousYear)newYear(away);
   mine().forEach(h=>{slotCond(h);if(h.wt!=null)h.wt+=h.wt<h.iw+10?1.5:0});
   if(!SHARED)newMarket();   // 購入画面の馬は毎レース入れ替え（共通レースでは buildField でレース番号が変わったときに入れ替える）
   autoTrain();
@@ -2882,7 +2924,7 @@ function renderStableData(h,ms){
   }).join('')+Array.from({length:Math.max(0,7-ms.length)},(_,k)=>`<div class="rr empty"><span class="no">${ms.length+k+1}</span>${'<span></span>'.repeat(8)}</div>`).join('');
   $('ik').innerHTML=`<div class="stable-data user-skin user-skin-red"><div class="stable-data-top">
     <section class="pn gi-panel"><h4>${tab==='record'?'馬のGIタイトル':'厩舎のGIタイトル'}　${won.size} / ${GI_LIST.length}</h4><div class="data-body gi-wall">${GI_LIST.map(name=>
-      `<span class="${won.has(name)?'won':''}">${esc(name.replace(/\((春|秋)\)/,'　$1'))}</span>`).join('')}</div></section>
+      `<span class="${won.has(name)?'won':''}"><b class="gi-title">${esc(name.replace(/\((春|秋)\)/,'　$1'))}</b></span>`).join('')}</div></section>
     <section class="pn"><h4>${tabs.find(([id])=>id===tab)?.[1]||'戦績'}</h4><div class="data-body">${detail}</div></section>
     <div class="data-tabs">${tabs.map(([id,name])=>`<button class="${(ui.ownerView?id==='owner':tab===id)?'on':''}" aria-pressed="${ui.ownerView?id==='owner':tab===id}" data-data-tab="${id}">${name}</button>`).join('')}
       <div class="user-actions">${tab==='user'&&!ui.ownerView?`${S.medals<10?'<button class="gold" data-act="refill">メダル補充 +100</button>':''}
@@ -3105,9 +3147,10 @@ $('scr').addEventListener('change',e=>{
 function modal(h){$('modal').innerHTML=h;$('ov').hidden=false}
 function closeModal(){$('ov').hidden=true;$('ov').onclick=null}
 // バックグラウンドに回したときから留守として数える：隠れたら保存し、戻ったときに共通レースが進んでいたら開き直す（留守中の消化と暦合わせ）
-let hiddenAt=0;document.addEventListener('visibilitychange',()=>{if(!S)return;if(document.hidden){hiddenAt=Date.now();save();return}
+let resumeCheck=null,resumePending=false;
+let hiddenAt=0;document.addEventListener('visibilitychange',()=>{if(!S||resumePending)return;if(document.hidden){hiddenAt=Date.now();save();return}
   if(SHARED&&hiddenAt&&Date.now()-hiddenAt>15000&&field?.g!=null&&field.g<shTarget())location.reload()});   // 15秒以内の切り替え（通知を見ただけ等）は開き直さない
-function save(){try{localStorage.setItem(KEY,JSON.stringify({S,field}))}catch(e){}}
+function save(){if(resumePending)return;try{localStorage.setItem(KEY,JSON.stringify({S,field}))}catch(e){}}
 function exportSave(){
   if(!S)return;
   const data=new Blob([JSON.stringify({format:'hizume-save-v1',S,field})],{type:'application/json'});
@@ -3209,10 +3252,48 @@ function migrateIbisCalendar(){
   S.ibisCalendar=true;
   return true;
 }
+function confirmResume(okF,start){
+  const previous=okF?field.race:raceOf(S.rn);
+  const label=r=>`<strong>${r.mon}月　${esc(r.name)}</strong>`;
+  let shown;
+  const refresh=()=>{
+    const g=SHARED?shTarget():null;
+    if(g===shown)return;
+    shown=g;
+    const stale=SHARED&&field?.g!=null&&field.g<g;
+    const own=okF&&field.runners.some(x=>x.pid!=null);
+    const advance=okF&&(S.phase==='result'||(stale&&(own||S.bets.length||S.entries.some(e=>e.rn>S.rn))));
+    const rn=S.rn+(advance?1:0);
+    const realign=SHARED&&(!okF||stale||(field.g!==g&&!own));
+    const next=realign?alignedRaceNumber(rn,g):rn;
+    const registered=S.entries.some(e=>e.rn===next);
+    const destination=SHARED&&!registered&&(realign||advance)?CAL[shIdx(g)]:
+      (registered||advance||!okF?raceOf(next):field.race);
+    const ages=mine().map(h=>{
+      const aging=Math.max(0,yearOf(next)-yearOf(S.rn));
+      const age=aging&&(h.age<4||(!stale&&advance&&yearOf(rn)>yearOf(S.rn)))?h.age+1:h.age;
+      if(age===h.age)return '';
+      const candidates=[...CAL,...S.specialSchedule?.filter(e=>e.rn>=next).map(e=>raceOf(e.rn))||[]];
+      const lost=candidates.filter(r=>eligible(h,r)&&(age>=9||!eligible({...h,age},r)));
+      const picks=[...lost.filter(r=>r.grade==='GI'),...lost.filter(r=>r.grade!=='GI')].slice(0,4);
+      return `<li>${esc(h.name)}　${h.age}歳 → ${age}歳${age>=9?'（引退）':''}${picks.length?`<br>出走できなくなるレース ${picks.map(r=>esc(r.name)).join('・')}${lost.length>picks.length?` ほか${lost.length-picks.length}件`:''}`:''}</li>`;
+    }).filter(Boolean);
+    const warning=ages.length?`<p><strong>今再開すると馬の年齢が上がります。</strong></p><ul>${ages.join('')}</ul>`:'';
+    const focused=document.activeElement?.id==='resume-start';
+    modal(`<h2>レースを再開</h2><p>前回終了したレース<br>${label(previous)}</p><p>今から入るレース<br>${label(destination)}</p>${warning}<p class="hint">まだ再開しない場合は、この画面を閉じてください。</p><div class="row"><button class="gold" id="resume-start">確認してスタート</button></div>`);
+    $('resume-start').onclick=()=>{
+      if(SHARED&&shTarget()!==shown){refresh();return}
+      resumeCheck=null;resumePending=false;closeModal();start();save();
+    };
+    if(focused)$('resume-start').focus();
+  };
+  resumeCheck=refresh;
+  refresh();
+}
 function boot(d){
   let saved=d&&d.S?d:null;
   if(!saved){try{saved=JSON.parse(localStorage.getItem(KEY)||'null')}catch(e){}}
-  if(saved&&saved.S){S=saved.S;field=saved.field;
+  if(saved&&saved.S){resumePending=!d?.S;S=saved.S;field=saved.field;
     S.horses.forEach(h=>{if(h.wt==null){h.iw=RI(430,500);h.wt=h.iw;h.coat=pick(COATS);h.dam=horseName();h.dsire=pick(S.sires).name;h.pol='バランス';h.form=h.form||[];h.sib={name:horseName(),earn:0}}});
     if((S.v||2)<3){const X=v=>Math.round((v||0)*10);S.prizeTot=X(S.prizeTot);
       S.horses.forEach(h=>{h.earn=X(h.earn);if(h.sib)h.sib.earn=X(h.sib.earn)});S.sires.forEach(x=>{x.ey=X(x.ey);x.et=X(x.et);x.hist=(x.hist||[]).map(X)});S.v=4}
@@ -3248,11 +3329,15 @@ function boot(d){
     applyFixedPrices();
     mine().forEach(h=>{if(!h.retired&&h.age>=9){h.retired=true;S.entries=S.entries.filter(e=>e.hid!==h.id)}});   // 8歳までにした前から9歳以上の馬は引退
     if(S.yOff>0){const n=S.yOff;S.yOff=0;for(let i=0;i<n;i++)newYear();save()}   // 年を数えなかった版の分を取り戻す（年をまたいだら1歳足す）
+    const start=()=>{
     let away=[];if(SHARED&&okF&&field.g!=null&&field.g<shTarget()){away=catchUp();if(away.length)setTimeout(()=>{modal(`<h2>留守中のレース結果</h2><p>${away.map(esc).join('<br>')}</p><button class="gold" id="no" style="width:100%;margin-top:8px">OK</button>`);$('no').onclick=closeModal;$('ov').onclick=closeModal},400)}
-    if(S.phase==='result'&&okF){slotStart=performance.now()-SLOT*1000;nextSlot()}
+    if(S.phase==='result'&&okF){slotStart=performance.now()-SLOT*1000;nextSlot(SHARED&&field.g<shTarget())}
     else if(!okF){field=null;S.phase='bet';slotStart=performance.now();buildField();save();render()}
     else if(SHARED&&field.g!==shTarget()&&(field.shared||(field.g==null&&!field.runners.some(x=>x.pid!=null)))){refundBets();field=null;S.phase='bet';buildField();save();render()}   // 共通レース：受付が過ぎていたら賭けを返して次のレースへ
-    else{S.phase='bet';slotStart=performance.now();if(SHARED){if(field.g!==shTarget())field.g=shTarget();shRetime()}render()}}
+    else{S.phase='bet';slotStart=performance.now();if(SHARED){if(field.g!==shTarget())field.g=shTarget();shRetime()}render()}
+    };
+    if(resumePending)confirmResume(okF,start);else start();
+  }
   else{S=null;setup()}
   fit();
 }
