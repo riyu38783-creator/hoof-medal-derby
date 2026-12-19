@@ -2075,17 +2075,29 @@ const BETWEEN_RACE_AUDIO={
   'CBC賞':'assets/確定音源/CBC賞_BGM.mp3',
 };
 let betweenRaceBgm=null, betweenRaceBgmRace=null;
+// スマホ版（録音した音源が無いとき）のBGM。OpenTracks（旧DOVA-SYNDROME）の曲を、規約どおりそのままでは取り出せない形（assets/web_bgm/*.bin）で置き、ここで元に戻して鳴らす。2026-12-19
+const WEB_BGM=['assets/web_bgm/kakekko.bin'];   // かけっこ競争（ハヤシユウ） https://opentracks.com/bgm/detail/1272
+const webBgmUrls={};
+async function webBgmUrl(path){if(webBgmUrls[path])return webBgmUrls[path];
+  const b=new Uint8Array(await (await fetch(path)).arrayBuffer());let x=0x9e3779b9;
+  for(let i=0;i<b.length;i++){x^=x<<13;x^=x>>>17;x^=x<<5;b[i]^=x&255}
+  return webBgmUrls[path]=URL.createObjectURL(new Blob([b],{type:'audio/mpeg'}))}
 function stopBetweenRaceBgm(){
   betweenRaceBgm?.pause();
   betweenRaceBgmRace=null;
 }
 function playBetweenRaceBgm(){
-  if(betweenRaceBgmRace==null||SFX.mute||!betweenRaceBgm.paused)return;
+  if(betweenRaceBgmRace==null||SFX.mute||!betweenRaceBgm||!betweenRaceBgm.paused)return;
   betweenRaceBgm.play().catch(()=>{}); // Retry on the next user gesture if autoplay is blocked.
 }
 function queueBetweenRaceBgm(rn,r=raceOf(rn)){
-  if(!localFileAudio||CATCHUP)return;
+  if(CATCHUP)return;
   const key=`${rn}:${r.name}:${r.grade}`;
+  if(!localFileAudio){   // スマホ版
+    if(betweenRaceBgmRace===key){playBetweenRaceBgm();return}
+    stopBetweenRaceBgm();betweenRaceBgm=null;betweenRaceBgmRace=key;
+    webBgmUrl(WEB_BGM[Math.floor(Math.random()*WEB_BGM.length)]).then(u=>{if(betweenRaceBgmRace!==key)return;betweenRaceBgm=new Audio(u);betweenRaceBgm.loop=true;playBetweenRaceBgm()}).catch(()=>{});
+    return}
   const source=BETWEEN_RACE_AUDIO[r.name]||BETWEEN_RACE_AUDIO[r.grade];
   if(!source){stopBetweenRaceBgm();return}
   if(betweenRaceBgmRace!==key){
@@ -3165,7 +3177,7 @@ $('scr').onclick=e=>{
   if(d.act==='go'&&S.phase==='bet'){slotStart=performance.now()-BET_T*1000;tick()}
   if(d.act==='special-guide'){showSpecialGuide();return}
   if(d.act==='guide'){
-    modal(`<h2>ガイド</h2><p class="ped">・BET受付は60秒。発走後のレースは約30秒で、そのあと結果を表示します。<br>・<b>育成</b>：購入 → 調教 → 出馬登録。早熟3〜5戦・普通5〜8戦・晩成8〜10戦くらいでピーク（馬によって違う）。ピーク後は稼いだ賞金に応じて能力が落ちるので、調教で戻します。<br>・体重は理想から8kg以上ずれると不利。調子（コンディション）も大事です。<br>・<b>馬券</b>：単勝・馬連。払戻率は約90%。<br>・見えない裏能力（末脚・根性）があり、コメントにヒントが出ます。</p>
+    modal(`<h2>ガイド</h2><p class="ped">・BET受付は60秒。発走後のレースは約30秒で、そのあと結果を表示します。<br>・<b>育成</b>：購入 → 調教 → 出馬登録。早熟3〜5戦・普通5〜8戦・晩成8〜10戦くらいでピーク（馬によって違う）。ピーク後は稼いだ賞金に応じて能力が落ちるので、調教で戻します。<br>・体重は理想から8kg以上ずれると不利。調子（コンディション）も大事です。<br>・<b>馬券</b>：単勝・馬連。払戻率は約90%。<br>・見えない裏能力（末脚・根性）があり、コメントにヒントが出ます。<br>・スマホ版のBGM：「かけっこ競争」ハヤシユウ（OpenTracks）。ゲームの音楽を取り出して、ゲーム以外で使うことは禁止です。</p>
     ${syncPanel()}<div class="row"><button id="save-export">セーブを書き出す</button><button id="save-import">セーブを読み込む</button></div>
     <p id="save-note" class="hint" role="status"></p><button class="gold" id="no" style="width:100%">閉じる</button>`);
     $('no').onclick=closeModal;
