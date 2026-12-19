@@ -1145,6 +1145,7 @@ button:disabled{box-shadow:none}
 #invite h2{margin:0 0 8px;color:#ffd24a;font-size:20px}
 #invite input{font:22px "Dela Gothic One",sans-serif;letter-spacing:4px;text-align:center;width:100%;padding:8px;margin:10px 0;border-radius:8px;border:2px solid #2f6a4f;background:#06170f;color:#fff;text-transform:uppercase}
 #invite button{width:100%;font-size:18px;padding:10px}
+button,[data-hsel]{touch-action:manipulation}
 </style>
 
 
@@ -1994,7 +1995,13 @@ const volGain=()=>VOL_STEPS[volLevel]||0;
 {const NativeAudio=window.Audio,live=[];window.Audio=function(src){const a=new NativeAudio(src);a.volume=volGain()||0;live.push(a);if(live.length>40)live.shift();return a};window.Audio.prototype=NativeAudio.prototype;window.__setAudioVolume=()=>live.forEach(a=>{a.volume=volGain()||0})}
 const localFileAudio=true;
 const SFX=(()=>{let ac=null,mute=volLevel===0,crowd=null,master=null;
-  let trainingClip,buttonClip,cheerSources=[];
+  const preload=src=>{const audio=new Audio(src);audio.preload='auto';return audio};
+  const buttonClip=localFileAudio?preload('assets/確定音源/ボタン音.mp3'):null;
+  const trainingClips=localFileAudio?[
+    preload('assets/確定音源/調教_普通.mp3'),preload('assets/確定音源/調教_成功.mp3')
+  ]:[];
+  let trainingClip,cheerSources=[];
+  trainingClips.forEach(clip=>clip.addEventListener('ended',()=>{if(clip===trainingClip)playBetweenRaceBgm()}));
   const A=()=>{if(mute)return null;if(!ac){try{ac=new (window.AudioContext||window.webkitAudioContext)();master=ac.createGain();master.gain.value=volGain();master.connect(ac.destination)}catch(e){return null}}if(ac.state==='suspended')ac.resume();return ac};
   const tone=(f,t0,d,type='sine',v=.2,f2)=>{const a=A();if(!a)return;const o=a.createOscillator(),g=a.createGain(),t=a.currentTime+t0;o.type=type;o.frequency.setValueAtTime(f,t);if(f2)o.frequency.exponentialRampToValueAtTime(f2,t+d);
     g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+.008);g.gain.exponentialRampToValueAtTime(.0005,t+d);o.connect(g).connect(master);o.start(t);o.stop(t+d+.05)};
@@ -2006,17 +2013,25 @@ const SFX=(()=>{let ac=null,mute=volLevel===0,crowd=null,master=null;
     get level(){return volLevel},
     setLevel(n){n=clamp(Math.round(n),0,5);const was=mute;volLevel=n;localStorage.setItem('hizume-vol',String(n));localStorage.setItem('hizume-mute',n?'0':'1');if(master&&ac)master.gain.setTargetAtTime(volGain(),ac.currentTime,.02);window.__setAudioVolume();if(!n&&!was)this.toggle();else if(n&&was)this.toggle(true)},
     get mute(){return mute},toggle(keepStore){mute=!mute;if(keepStore!==true){localStorage.setItem('hizume-mute',mute?'1':'0');if(!mute&&volLevel===0){volLevel=3;localStorage.setItem('hizume-vol','3');window.__setAudioVolume();if(master&&ac)master.gain.value=volGain()}else if(mute){localStorage.setItem('hizume-vol','0');volLevel=0}}if(trainingClip)trainingClip.muted=mute;if(mute){buttonClip?.pause();this.crowdStop();for(const source of cheerSources)source.s.stop();cheerSources=[]}},
+    get trainingPlaying(){return !!trainingClip&&!trainingClip.paused&&!trainingClip.ended},
     trainRecorded(success,fallback){
       if(mute)return;
       if(!localFileAudio){fallback();return}
       trainingClip?.pause();
-      trainingClip=new Audio(success?'assets/確定音源/調教_成功.mp3':'assets/確定音源/調教_普通.mp3');
-      trainingClip.play().catch(fallback);
+      const clip=trainingClip=trainingClips[success?1:0];
+      clip.currentTime=0;
+      clip.muted=false;
+      betweenRaceBgm?.pause();
+      clip.play().catch(()=>{
+        if(trainingClip!==clip)return;
+        trainingClip=null;
+        playBetweenRaceBgm();
+        fallback();
+      });
     },
     click(){
       if(mute)return;
       if(!localFileAudio){tone(1400,0,.05,'square',.05);return}
-      buttonClip ||= new Audio('assets/確定音源/ボタン音.mp3');
       buttonClip.currentTime=0;
       buttonClip.play().catch(()=>tone(1400,0,.05,'square',.05));
     },
@@ -2086,7 +2101,7 @@ function stopBetweenRaceBgm(){
   betweenRaceBgmRace=null;
 }
 function playBetweenRaceBgm(){
-  if(betweenRaceBgmRace==null||SFX.mute||!betweenRaceBgm||!betweenRaceBgm.paused)return;
+  if(betweenRaceBgmRace==null||SFX.mute||SFX.trainingPlaying||!betweenRaceBgm||!betweenRaceBgm.paused)return;
   betweenRaceBgm.play().catch(()=>{}); // Retry on the next user gesture if autoplay is blocked.
 }
 function queueBetweenRaceBgm(rn,r=raceOf(rn)){
@@ -2415,18 +2430,13 @@ function trainFx(h,T,b0){
     else if(T[0]==='馬なり'||nst<=1)SFX.trainLight(nst);
     else SFX.train(nst);
   };
-  const published=location.hostname==='riyu38783-creator.github.io';
-  if(published)SFX.trainingAmbience(T[0],TRAINING_TIMING[T[0]].duration);
-  else if(success||TRAINING_TIMING[T[0]]?.recorded)SFX.trainRecorded(success,playDefaultSound);
+  if(success||TRAINING_TIMING[T[0]]?.recorded)SFX.trainRecorded(success,playDefaultSound);
   else playDefaultSound();
   const run=ui.slopeRun={horseId:h.id,race:S.rn,start:performance.now(),before:b0,kind:T[0],success,
     duration:TRAINING_TIMING[T[0]].duration,
     speed:clamp(Math.ceil(d.spd/kk-1e-6),0,5),
     stamina:clamp(Math.ceil(d.sta/kk-1e-6),0,5)};
   renderIk();
-  if(published)setTimeout(()=>{
-    if(ui.slopeRun===run&&!$('ik').hidden&&ui.sub==='train')playDefaultSound();
-  },run.duration*1000);
   const displayEnd=trainingStarsEnd(run)+1;
   setTimeout(()=>{
     if(ui.slopeRun!==run)return;
