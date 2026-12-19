@@ -2060,7 +2060,7 @@ const SFX=(()=>{let ac=null,mute=volLevel===0,crowd=null,master=null;
       if(mute)return;
       if(!localFileAudio){tone(1400,0,.05,'square',.05);return}
       buttonClip.currentTime=0;
-      buttonClip.play().catch(()=>tone(1400,0,.05,'square',.05));
+      buttonClip.play().catch(error=>{if(error.name!=='AbortError')tone(1400,0,.05,'square',.05)});
     },
     medal(){tone(2600,0,.12,'sine',.12);tone(3400,.04,.18,'sine',.09);noise(0,.05,.05,6000,2)},
     beep(last){tone(last?1320:880,0,.12,'square',.07)},
@@ -3184,7 +3184,7 @@ $('snd').onclick=e=>{e.stopPropagation();let p=$('volpop');if(p){p.remove();retu
 document.addEventListener('click',e=>{const p=$('volpop');if(p&&!p.contains(e.target)&&e.target.id!=='snd')p.remove()});
 document.addEventListener('click',e=>{
   const button=e.target.closest?.('button,[data-hsel]');
-  if(button&&!button.disabled&&button.id!=='snd')SFX.click();
+  if(button&&!button.disabled&&button.id!=='snd'&&!button.closest('#volpop'))SFX.click();
 },true);
 $('scr').onclick=e=>{
   const t=e.target.closest('button,[data-hsel]');if(!t||t.disabled)return;const d=t.dataset;
