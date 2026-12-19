@@ -1305,6 +1305,8 @@ const LOSS=.032, AGE_DECL=1.5, PIP=.6, PAY=.92, MAXH=8, BPN=300;  // 賞金1枚�
 // 騎手：名前・得意脚質・手当て%（賞金から差し引き）。手当てが高いほど腕がいい
 const JOCKS=[['ルメール','先',30],['川田','先',30],['武豊','逃',30],['戸崎','差',20],['横山武','逃',20],['坂井','先',20],['松山','差',20],['横山典','追',20],['岩田望','差',10],['鮫島克','追',10],['西村淳','先',10],['田辺','追',10],['団野','逃',0],['菅原明','先',0],['丹内','逃',0],['永島','差',0]];
 const JOCK=JOCKS.map(j=>j[0]),jkOf=n=>JOCKS.find(j=>j[0]===n);
+// 自分の馬は、選んだ騎手の脚質で走る（馬の脚質＝得意な脚質。合っていれば jkBoost で少し有利）。2026-12-19 ユーザー「差しを選んでも逃げになる」
+const JK_STYLE={逃:'逃げ',先:'先行',差:'差し',追:'追込'},runStyle=(h,jk)=>h&&h.owner==='p'&&jkOf(jk)?JK_STYLE[jkOf(jk)[1]]:h?.style;
 const jkBoost=(n,h)=>{const j=jkOf(n);return j?j[2]/10*.003+(h&&h.style&&j[1]===h.style[0]?.003:0):0};
 const GATE=['#ffffff','#222222','#e0313f','#2f6fd6','#f5c542','#1f9a55','#f07c1e','#f28ab2'];
 const GATE_INK=['#111','#fff','#fff','#fff','#111','#fff','#111','#111'];
@@ -1600,7 +1602,7 @@ const TOP=200,eff=(v,cf=1)=>Math.min(100,v*cf);
 const abilityFactor=(h,ura=isUra(h))=>ura?1:condF(h.cond);
 function prep(rs,forOdds,js){const n=rs.length,F=()=>new Float64Array(n),P={v0:F(),L:F(),b:F(),g:F(),sty:new Int8Array(n),cm:F()};
   rs.forEach((h,i)=>{const ura=!forOdds&&isUra(h),cf=abilityFactor(h,ura);
-    P.v0[i]=16+eff(h.spd,cf)*.034;P.L[i]=Lof(eff(h.sta,cf));P.b[i]=ura?20:h.b;P.g[i]=ura?20:h.g;P.sty[i]=STYLES.indexOf(h.style);
+    P.v0[i]=16+eff(h.spd,cf)*.034;P.L[i]=Lof(eff(h.sta,cf));P.b[i]=ura?20:h.b;P.g[i]=ura?20:h.g;P.sty[i]=STYLES.indexOf(js?runStyle(h,js[i]):h.style);
     P.cm[i]=.99+(js?jkBoost(js[i],h):0)-(h.wt?Math.max(0,Math.abs(h.wt-h.iw)-8)*1.5:0)*.0003});return P}
 function simRace(rs,D,record,js){
   const traj=record?[]:null,lanes=record?[]:null,blocked=record?[]:null;
@@ -3151,7 +3153,7 @@ function renderBoard(){
   const fm=f=>(f||[]).slice(-5).map(v=>`<span style="color:${v===1?'#d00':v<=3?'#c60':'#555'}">${Math.min(v,8)}</span>`).join('-')||'<span style="color:#999">初出走</span>';
   const rows=field.runners.map((x,i)=>{const h=rh(x),w=waku(i,n);
     return `<tr class="${x.pid!=null?'mine':''}"><td><span class="gate" style="background:${GATE[w]};color:${GATE_INK[w]}">${i+1}</span></td>
-      <td class="nm">${x.pid!=null?'★':''}${esc(h.name)}</td><td class="sx">${h.sex}${h.age}</td><td class="sx st${STYLES.indexOf(h.style)}"><span class="sty" title="${h.style}" aria-label="脚質 ${h.style}"><i class="ar" style="width:${[22,16,10,5][STYLES.indexOf(h.style)]??10}px"></i><b>${(h.style||'')[0]||''}</b></span></td><td class="mk">${field.marks[i].map(m=>m||'　').join('')}</td>
+      <td class="nm">${x.pid!=null?'★':''}${esc(h.name)}</td><td class="sx">${h.sex}${h.age}</td><td class="sx st${STYLES.indexOf(runStyle(h,x.jk))}"><span class="sty" title="${runStyle(h,x.jk)}" aria-label="脚質 ${runStyle(h,x.jk)}"><i class="ar" style="width:${[22,16,10,5][STYLES.indexOf(runStyle(h,x.jk))]??10}px"></i><b>${(runStyle(h,x.jk)||'')[0]||''}</b></span></td><td class="mk">${field.marks[i].map(m=>m||'　').join('')}</td>
       <td class="fm">${fm(h.form)}</td><td><span class="cb"><i style="width:${clamp(h.cond,3,100)}%"></i></span></td><td class="cm">${field.cmt[i]}</td><td class="num"><b>${field.win[i].toFixed(1)}</b></td></tr>`}).join('');
   const BT=ui.bt==='単複'?'馬連':ui.bt;   // 番号ボタン・三角表で使う券種
   const tri=ty=>{let g='';const pa=(a,b)=>S.bets.filter(x=>x.type===ty&&x.sel[0]===a&&x.sel[1]===b).reduce((s,x)=>s+x.amt,0);
