@@ -1989,10 +1989,32 @@ function draw(){
 
 /* ---------- sound (all synthesized, original) ---------- */
 // 音量は6段階（0＝消音〜5＝最大）。localStorage hizume-vol。録音の音（new Audio）も合成音も同じ音量にする
-const VOL_STEPS=[0,.1,.25,.45,.7,1];
-let volLevel=(v=>v===''||v==null||isNaN(+v)?(localStorage.getItem('hizume-mute')==='1'?0:5):clamp(Math.round(+v),0,5))(localStorage.getItem('hizume-vol'));
+const VOL_STEPS=[0,.025,.055,.1,.19,.32];
+let volLevel=(v=>v===''||v==null||isNaN(+v)?(localStorage.getItem('hizume-mute')==='1'?0:3):clamp(Math.round(+v),0,5))(localStorage.getItem('hizume-vol'));
 const volGain=()=>VOL_STEPS[volLevel]||0;
-{const NativeAudio=window.Audio,live=[];window.Audio=function(src){const a=new NativeAudio(src);a.volume=volGain()||0;live.push(a);if(live.length>40)live.shift();return a};window.Audio.prototype=NativeAudio.prototype;window.__setAudioVolume=()=>live.forEach(a=>{a.volume=volGain()||0})}
+const mediaAudio=(()=>{
+  const NativeAudio=window.Audio;
+  const live=[], routed=new WeakSet();
+  window.Audio=function(src){
+    const audio=new NativeAudio(src);
+    audio.volume=volGain();
+    live.push(audio);
+    if(live.length>40)live.shift();
+    if(location.protocol!=='file:'){
+      const play=audio.play.bind(audio);
+      audio.play=()=>{
+        if(SFX.connectMedia(audio,routed.has(audio))){
+          routed.add(audio);
+          audio.volume=1;
+        }
+        return play();
+      };
+    }
+    return audio;
+  };
+  window.Audio.prototype=NativeAudio.prototype;
+  return {updateVolume:()=>live.forEach(audio=>{if(!routed.has(audio))audio.volume=volGain()})};
+})();
 const localFileAudio=true;
 const SFX=(()=>{let ac=null,mute=volLevel===0,crowd=null,master=null;
   const preload=src=>{const audio=new Audio(src);audio.preload='auto';return audio};
@@ -2007,9 +2029,18 @@ const SFX=(()=>{let ac=null,mute=volLevel===0,crowd=null,master=null;
     g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+Math.min(.02,d/3));if(!loop)g.gain.exponentialRampToValueAtTime(.0005,t+d);s.connect(f).connect(g).connect(master);s.start(t);if(!loop)s.stop(t+d+.05);return {s,g,f}};
   const brass=(notes,v=.09)=>notes.forEach(([n,t,d])=>{const f=440*Math.pow(2,(n-69)/12);tone(f,t,d,'sawtooth',v);tone(f*2,t,d*.8,'square',v*.25);tone(f*1.005,t,d,'sawtooth',v*.6)});
   return {
+    connectMedia(audio,alreadyConnected){
+      const context=A();
+      if(!context?.createMediaElementSource)return false;
+      if(alreadyConnected)return true;
+      try{
+        context.createMediaElementSource(audio).connect(master);
+        return true;
+      }catch(e){return false}
+    },
     get level(){return volLevel},
-    setLevel(n){n=clamp(Math.round(n),0,5);const was=mute;volLevel=n;localStorage.setItem('hizume-vol',String(n));localStorage.setItem('hizume-mute',n?'0':'1');if(master&&ac)master.gain.setTargetAtTime(volGain(),ac.currentTime,.02);window.__setAudioVolume();if(!n&&!was)this.toggle();else if(n&&was)this.toggle(true)},
-    get mute(){return mute},toggle(keepStore){mute=!mute;if(keepStore!==true){localStorage.setItem('hizume-mute',mute?'1':'0');if(!mute&&volLevel===0){volLevel=3;localStorage.setItem('hizume-vol','3');window.__setAudioVolume();if(master&&ac)master.gain.value=volGain()}else if(mute){localStorage.setItem('hizume-vol','0');volLevel=0}}if(trainingClip)trainingClip.muted=mute;if(mute){buttonClip?.pause();this.crowdStop();for(const source of cheerSources)source.s.stop();cheerSources=[]}},
+    setLevel(n){n=clamp(Math.round(n),0,5);const was=mute;volLevel=n;localStorage.setItem('hizume-vol',String(n));localStorage.setItem('hizume-mute',n?'0':'1');if(master&&ac)master.gain.setTargetAtTime(volGain(),ac.currentTime,.02);mediaAudio.updateVolume();if(!n&&!was)this.toggle();else if(n&&was)this.toggle(true)},
+    get mute(){return mute},toggle(keepStore){mute=!mute;if(keepStore!==true){localStorage.setItem('hizume-mute',mute?'1':'0');if(!mute&&volLevel===0){volLevel=3;localStorage.setItem('hizume-vol','3');mediaAudio.updateVolume();if(master&&ac)master.gain.value=volGain()}else if(mute){localStorage.setItem('hizume-vol','0');volLevel=0}}if(trainingClip)trainingClip.muted=mute;if(mute){buttonClip?.pause();this.crowdStop();for(const source of cheerSources)source.s.stop();cheerSources=[]}},
     trainResult(){
       trainingClip?.pause();
       if(mute)return;
