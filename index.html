@@ -2010,13 +2010,13 @@ const SFX=(()=>{let ac=null,mute=volLevel===0,crowd=null,master=null;
     get level(){return volLevel},
     setLevel(n){n=clamp(Math.round(n),0,5);const was=mute;volLevel=n;localStorage.setItem('hizume-vol',String(n));localStorage.setItem('hizume-mute',n?'0':'1');if(master&&ac)master.gain.setTargetAtTime(volGain(),ac.currentTime,.02);window.__setAudioVolume();if(!n&&!was)this.toggle();else if(n&&was)this.toggle(true)},
     get mute(){return mute},toggle(keepStore){mute=!mute;if(keepStore!==true){localStorage.setItem('hizume-mute',mute?'1':'0');if(!mute&&volLevel===0){volLevel=3;localStorage.setItem('hizume-vol','3');window.__setAudioVolume();if(master&&ac)master.gain.value=volGain()}else if(mute){localStorage.setItem('hizume-vol','0');volLevel=0}}if(trainingClip)trainingClip.muted=mute;if(mute){buttonClip?.pause();this.crowdStop();for(const source of cheerSources)source.s.stop();cheerSources=[]}},
-    trainResult(success,stars){
+    trainResult(){
       trainingClip?.pause();
-      if(mute||!success)return;
-      if(!trainingClip){this.trainGreat(stars);return}
+      if(mute)return;
+      if(!trainingClip){this.trainGreat();return}
       trainingClip.currentTime=0;
       trainingClip.muted=false;
-      trainingClip.play().catch(error=>{if(error.name!=='AbortError')this.trainGreat(stars)});
+      trainingClip.play().catch(error=>{if(error.name!=='AbortError')this.trainGreat()});
     },
     click(){
       if(mute)return;
@@ -2413,7 +2413,7 @@ function trainFx(h,T,b0){
   const d={spd:h.spd-b0.spd,sta:h.sta-b0.sta,cond:h.cond-b0.cond};
   const capped=d.spd<.05&&d.sta<.05&&T[2]+T[3]>0;const kk=PIP*Math.max(1,trainGain(h)/1.6),g=(d.spd+d.sta)/kk;/* 星・マスは伸びが大きい時期でも前と同じくらいに */const nst=T[0]==='放牧'?0:capped?1:clamp(Math.round(g*.7+R(-.6,.6)),1,5);
   const success=nst>=4;
-  SFX.trainResult(success,nst);
+  SFX.trainResult();
   const run=ui.slopeRun={horseId:h.id,race:S.rn,start:performance.now(),before:b0,kind:T[0],success,
     duration:TRAINING_TIMING[T[0]].duration,
     speed:clamp(Math.ceil(d.spd/kk-1e-6),0,5),
