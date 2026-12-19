@@ -1992,7 +1992,7 @@ const VOL_STEPS=[0,.1,.25,.45,.7,1];
 let volLevel=(v=>v===''||v==null||isNaN(+v)?(localStorage.getItem('hizume-mute')==='1'?0:5):clamp(Math.round(+v),0,5))(localStorage.getItem('hizume-vol'));
 const volGain=()=>VOL_STEPS[volLevel]||0;
 {const NativeAudio=window.Audio,live=[];window.Audio=function(src){const a=new NativeAudio(src);a.volume=volGain()||0;live.push(a);if(live.length>40)live.shift();return a};window.Audio.prototype=NativeAudio.prototype;window.__setAudioVolume=()=>live.forEach(a=>{a.volume=volGain()||0})}
-const localFileAudio=location.protocol==='file:';
+const localFileAudio=true;
 const SFX=(()=>{let ac=null,mute=volLevel===0,crowd=null,master=null;
   let trainingClip,buttonClip,cheerSources=[];
   const A=()=>{if(mute)return null;if(!ac){try{ac=new (window.AudioContext||window.webkitAudioContext)();master=ac.createGain();master.gain.value=volGain();master.connect(ac.destination)}catch(e){return null}}if(ac.state==='suspended')ac.resume();return ac};
@@ -3180,7 +3180,7 @@ $('scr').onclick=e=>{
   if(d.act==='go'&&S.phase==='bet'){slotStart=performance.now()-BET_T*1000;tick()}
   if(d.act==='special-guide'){showSpecialGuide();return}
   if(d.act==='guide'){
-    modal(`<h2>ガイド</h2><p class="ped">・BET受付は60秒。発走後のレースは約30秒で、そのあと結果を表示します。<br>・<b>育成</b>：購入 → 調教 → 出馬登録。早熟3〜5戦・普通5〜8戦・晩成8〜10戦くらいでピーク（馬によって違う）。ピーク後は稼いだ賞金に応じて能力が落ちるので、調教で戻します。<br>・体重は理想から8kg以上ずれると不利。調子（コンディション）も大事です。<br>・<b>馬券</b>：単勝・馬連。払戻率は約90%。<br>・見えない裏能力（末脚・根性）があり、コメントにヒントが出ます。<br>・スマホ版では、レースのグレードに合わせてオリジナルBGMが流れます。</p>
+    modal(`<h2>ガイド</h2><p class="ped">・BET受付は60秒。発走後のレースは約30秒で、そのあと結果を表示します。<br>・<b>育成</b>：購入 → 調教 → 出馬登録。早熟3〜5戦・普通5〜8戦・晩成8〜10戦くらいでピーク（馬によって違う）。ピーク後は稼いだ賞金に応じて能力が落ちるので、調教で戻します。<br>・体重は理想から8kg以上ずれると不利。調子（コンディション）も大事です。<br>・<b>馬券</b>：単勝・馬連。払戻率は約90%。<br>・見えない裏能力（末脚・根性）があり、コメントにヒントが出ます。<br>・スマホ版でも、レースや調教に合わせて確定音源が流れます。</p>
     ${syncPanel()}<div class="row"><button id="save-export">セーブを書き出す</button><button id="save-import">セーブを読み込む</button></div>
     <p id="save-note" class="hint" role="status"></p><button class="gold" id="no" style="width:100%">閉じる</button>`);
     $('no').onclick=closeModal;
