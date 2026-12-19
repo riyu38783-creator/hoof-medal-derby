@@ -2149,7 +2149,7 @@ function queueBetweenRaceBgm(rn,r=raceOf(rn)){
   stopBetweenRaceBgm();
   if(!path)return;
   if(!betweenRaceBgm){
-    betweenRaceBgm=new Audio(path,.2);
+    betweenRaceBgm=new Audio(path,.08);
     betweenRaceBgm.loop=true;
   }else{
     if(betweenRaceBgm.getAttribute('src')!==path)betweenRaceBgm.src=path;
