@@ -1146,6 +1146,10 @@ button:disabled{box-shadow:none}
 #invite input{font:22px "Dela Gothic One",sans-serif;letter-spacing:4px;text-align:center;width:100%;padding:8px;margin:10px 0;border-radius:8px;border:2px solid #2f6a4f;background:#06170f;color:#fff;text-transform:uppercase}
 #invite button{width:100%;font-size:18px;padding:10px}
 button,[data-hsel]{touch-action:manipulation}
+.slope-score{animation:none;z-index:1}
+.slope-score:not(.settled).great{border-top-color:#b18b59;box-shadow:none}
+.slope-score i.lit{animation:none}
+.slope-score.settled i.lit{color:var(--lit);text-shadow:0 0 5px var(--lit);animation:slope-star .28s both}
 </style>
 
 
@@ -2457,17 +2461,21 @@ function trainFx(h,T,b0){
     stamina:clamp(Math.ceil(d.sta/kk-1e-6),0,5)};
   SFX.trainingAmbience(run.kind,run.duration);
   renderIk();
-  if(run.speed+run.stamina>0){
-    setTimeout(()=>{
-      if(ui.slopeRun===run&&S?.rn===run.race&&ui.sub==='train'&&!$('ik').hidden)SFX.trainResult();
-    },Math.max(0,run.start+run.duration*1000-performance.now()));
-  }
-  const displayEnd=trainingStarsEnd(run)+1;
   setTimeout(()=>{
     if(ui.slopeRun!==run)return;
-    ui.slopeRun=null;
-    if(ui.sub==='train'&&S?.rn===run.race&&!$('ik').hidden)renderIk();
-  },displayEnd*1000);
+    run.resultShown=true;
+    const score=ui.sub==='train'&&S?.rn===run.race&&!$('ik').hidden
+      ?$('ik').querySelector('.slope-score'):null;
+    if(score){
+      score.classList.add('settled');
+      if(run.speed+run.stamina>0)SFX.trainResult();
+    }
+    setTimeout(()=>{
+      if(ui.slopeRun!==run)return;
+      ui.slopeRun=null;
+      if(ui.sub==='train'&&S?.rn===run.race&&!$('ik').hidden)renderIk();
+    },1500);
+  },Math.max(0,run.start+run.duration*1000-performance.now()));
 }
 const TRAINING_TIMING={
   '坂路':{duration:3.7},
@@ -2489,21 +2497,18 @@ function slopeGauge(run,stat,horse){
   return `;--before:${clamp(before,0,100)}%;animation:slope-gauge .45s ${delay}s ease-out both`;
 }
 function slopePreview(run){
-  const elapsed=(performance.now()-run.start)/1000;
-  const resultStart=run.duration;
-  const stars=(label,count,color,offset)=>`<span style="--lit:${color}" aria-label="${label} ${count}/5">${label}${Array.from({length:5},(_,i)=>`<i aria-hidden="true" class="${i<count?'lit':''}" style="--delay:${Math.max(-SLOPE_STAR_DURATION,resultStart+(i+offset)*SLOPE_STAR_GAP-elapsed)}s">★</i>`).join('')}</span>`;
+  const stars=(label,count,color)=>`<span style="--lit:${color}" aria-label="${label} ${count}/5">${label}${Array.from({length:5},(_,i)=>`<i aria-hidden="true" class="${i<count?'lit':''}">★</i>`).join('')}</span>`;
   const resting=run.kind==='放牧';
   const description=resting?'芝の上でくつろぐ馬':run.kind==='坂路'?'芝の坂を駆け上がる馬':run.kind==='スペシャル'?'プールを歩く馬':'芝を横向きに走る馬';
-  const result=resting?'<span style="--lit:#a5eca7">コンディション上向き ▲</span>':stars('スピード',run.speed,'#65beff',0)+stars('スタミナ',run.stamina,'#ff655d',run.speed);
-  return `<div class="slope-preview"><canvas width="640" height="300" aria-label="${description}"></canvas><div class="training-kind">${esc(run.kind)}</div><div class="slope-score${run.success?' great':''}${resting?'':' always'}" style="--reveal:${Math.max(0,resultStart-elapsed)}s">${result}</div></div>`;
+  const result=resting?'<span style="--lit:#a5eca7">コンディション上向き ▲</span>':stars('スピード',run.speed,'#65beff')+stars('スタミナ',run.stamina,'#ff655d');
+  return `<div class="slope-preview"><canvas width="640" height="300" aria-label="${description}"></canvas><div class="training-kind">${esc(run.kind)}</div><div class="slope-score${run.success?' great':''}${run.resultShown?' settled':''}">${result}</div></div>`;
 }
-const trainingWalk=Array.from({length:4},(_,i)=>{
-  const frame=new Image();frame.src='assets/horse_walk_'+i+'.png';return frame;
-});
+const trainingWalk=[];
 const trainingScenery={};
-for(const name of ['pool_close','pool_head','pasture_rest','side_turf']){
+function loadTrainingScenery(name){
+  if(trainingScenery[name])return;
   const art=new Image();
-  art.src='assets/training_'+name+'.png';
+  art.src=`assets/training_${name}.png`;
   trainingScenery[name]=art;
 }
 function drawTrainingScenery(g,w,h,pool,age,progress){
@@ -2592,8 +2597,20 @@ function drawTrainingGallop(g,w,h,kind,age,progress,fps){
 function animateTrainingSide(canvas,run){
   const g=canvas.getContext('2d'),w=canvas.width,h=canvas.height;
   const pool=run.kind==='スペシャル',resting=run.kind==='放牧',fps=TRAINING_TIMING[run.kind].fps;
+  if(pool||resting){
+    loadTrainingScenery(pool?'pool_close':'pasture_rest');
+    if(pool)loadTrainingScenery('pool_head');
+    if(!trainingWalk.length)for(let i=0;i<4;i++){
+      const walkFrame=new Image();
+      walkFrame.src=`assets/horse_walk_${i}.png`;
+      trainingWalk.push(walkFrame);
+    }
+  }else loadTrainingScenery('side_turf');
+  let lastDraw=-Infinity;
   const frame=now=>{
     if(!canvas.isConnected)return;
+    if(now-lastDraw<32&&now-run.start<run.duration*1000){requestAnimationFrame(frame);return}
+    lastDraw=now;
     const age=clamp((now-run.start)/1000,0,run.duration),progress=age/run.duration;
     if((pool||resting)&&drawTrainingScenery(g,w,h,pool,age,progress)){
       if(age<run.duration)requestAnimationFrame(frame);
@@ -2657,9 +2674,7 @@ function animateTrainingSide(canvas,run){
   requestAnimationFrame(frame);
 }
 const slopeHorse=new Image();
-slopeHorse.src='assets/training_horse_front.png';
 const slopeTrack=new Image();
-slopeTrack.src='assets/training_slope_turf.png';
 function slopeCamera(progress,width,height,hasTrack){
   const approach=progress/(1.65-.65*progress);
   const pass=clamp((progress-.70)/.28,0,1);
@@ -2671,6 +2686,8 @@ function slopeCamera(progress,width,height,hasTrack){
   };
 }
 function animateSlope(canvas,run){
+  if(!slopeHorse.hasAttribute('src'))slopeHorse.src='assets/training_horse_front.png';
+  if(!slopeTrack.hasAttribute('src'))slopeTrack.src='assets/training_slope_turf.png';
   const g=canvas.getContext('2d'),w=canvas.width,h=canvas.height;
   const oval=(x,y,rx,ry,color)=>{
     g.fillStyle=color;g.beginPath();g.ellipse(x,y,rx,ry,0,0,Math.PI*2);g.fill();
@@ -2679,8 +2696,11 @@ function animateSlope(canvas,run){
     g.beginPath();g.moveTo(...points[0]);for(const point of points.slice(1))g.lineTo(...point);
     g.lineCap='round';g.lineJoin='round';g.lineWidth=width;g.strokeStyle=color;g.stroke();
   };
+  let lastDraw=-Infinity;
   const frame=now=>{
     if(!canvas.isConnected)return;
+    if(now-lastDraw<32&&now-run.start<run.duration*1000){requestAnimationFrame(frame);return}
+    lastDraw=now;
     const age=clamp((now-run.start)/1000,0,run.duration);
     const progress=(age/run.duration)**1.25;
     const camera=slopeCamera(progress,w,h,!!slopeTrack.naturalWidth);
