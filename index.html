@@ -2234,7 +2234,8 @@ function startRace(){
     if(run.tick<run.traj.length-1){if(!run.rq){run.rq=1;requestAnimationFrame(t=>{if(run)run.rq=0;step(t)})}}else finish();
   };
   const pendingRun=run;
-  const intro=new Audio(!localFileAudio?undefined:field.race.grade==='GI'?'assets/確定音源/G1専用_ゲート音.mp3':'assets/確定音源/OPEN・G3・G2共通_ゲート音.mp3');
+  const isGiGate=field.race.grade==='GI';
+  const intro=new Audio(!localFileAudio?undefined:isGiGate?'assets/確定音源/G1専用_ゲート音.mp3':'assets/確定音源/OPEN・G3・G2共通_ゲート音.mp3');
   const loadingStart=performance.now();
   let fallbackTimer, loadingDuration=5, endRequested=false;
   const animateLoading=()=>{
@@ -2256,7 +2257,8 @@ function startRace(){
     run.t0=performance.now();
     run.lastF=run.t0;
     slotStart=run.t0-BET_T*1000;
-    SFX.gate();SFX.crowdStart();
+    if(isGiGate)SFX.gate();
+    SFX.crowdStart();
     run.rq=1;requestAnimationFrame(t=>{if(run===pendingRun){run.rq=0;step(t)}});
   };
   const finishIntro=()=>{
@@ -2277,7 +2279,7 @@ function startRace(){
   fallbackTimer=setTimeout(finishIntro,15000);
   const useSynthIntro=()=>{
     if(run!==pendingRun||Number.isFinite(run.t0))return;
-    SFX.fanfare();
+    if(isGiGate)SFX.fanfare();
     finishIntro();
   };
   if(localFileAudio)intro.play().catch(useSynthIntro);else useSynthIntro();
