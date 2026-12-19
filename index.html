@@ -1624,7 +1624,7 @@ function probOf(type,sel){   // 少ない回数の組み合わせは少し控え
   if(type==='単勝')return .94*observed+.06/c.単勝.length;
   return observed;
 }
-const toOdds=pr=>clamp(Math.floor(PAY/Math.max(pr,1e-5)*10)/10,1.1,999.9);   // 最低1.1倍（2026-12-20 ユーザー指定。前は1.0倍）
+const toOdds=pr=>clamp(Math.floor(PAY/Math.max(pr,1e-5)*10)/10,1.0,999.9);
 const oddsOf=(type,sel)=>{
   const odds=toOdds(probOf(type,sel));
   return type==='単勝'?Math.min(120,odds):odds;
