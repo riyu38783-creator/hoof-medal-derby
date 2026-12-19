@@ -2451,7 +2451,7 @@ function train(id,i){
   if(S.medals<T[1]||!canRest(h,T))return;
   const b0={spd:h.spd,sta:h.sta,cond:h.cond};
   SFX.trainResult();
-  applyTrain(h,T);save();render();trainFx(h,T,b0);
+  applyTrain(h,T);save();trainFx(h,T,b0);
 }
 function trainFx(h,T,b0){
   const d={spd:h.spd-b0.spd,sta:h.sta-b0.sta,cond:h.cond-b0.cond};
@@ -2461,7 +2461,7 @@ function trainFx(h,T,b0){
     duration:TRAINING_TIMING[T[0]].duration,
     speed:clamp(Math.ceil(d.spd/kk-1e-6),0,5),
     stamina:clamp(Math.ceil(d.sta/kk-1e-6),0,5)};
-  renderIk();
+  render();
   setTimeout(()=>{
     if(ui.slopeRun!==run)return;
     run.resultShown=true;
