@@ -1995,15 +1995,15 @@ const volGain=()=>VOL_STEPS[volLevel]||0;
 const mediaAudio=(()=>{
   const NativeAudio=window.Audio;
   const live=[], routed=new WeakSet();
-  window.Audio=function(src){
+  window.Audio=function(src,gain=1){
     const audio=new NativeAudio(src);
-    audio.volume=volGain();
-    live.push(audio);
+    audio.volume=Math.min(1,volGain()*gain);
+    live.push({audio,gain});
     if(live.length>40)live.shift();
     if(location.protocol!=='file:'){
       const play=audio.play.bind(audio);
       audio.play=()=>{
-        if(SFX.connectMedia(audio,routed.has(audio))){
+        if(SFX.connectMedia(audio,routed.has(audio),gain)){
           routed.add(audio);
           audio.volume=1;
         }
@@ -2013,13 +2013,13 @@ const mediaAudio=(()=>{
     return audio;
   };
   window.Audio.prototype=NativeAudio.prototype;
-  return {updateVolume:()=>live.forEach(audio=>{if(!routed.has(audio))audio.volume=volGain()})};
+  return {updateVolume:()=>live.forEach(({audio,gain})=>{if(!routed.has(audio))audio.volume=Math.min(1,volGain()*gain)})};
 })();
 const localFileAudio=true;
 const SFX=(()=>{let ac=null,mute=volLevel===0,crowd=null,master=null;
-  const preload=src=>{const audio=new Audio(src);audio.preload='auto';return audio};
+  const preload=(src,gain)=>{const audio=new Audio(src,gain);audio.preload='auto';return audio};
   const buttonClip=localFileAudio?preload('assets/確定音源/ボタン音.mp3'):null;
-  const trainingClip=localFileAudio?preload('assets/確定音源/調教_成功.mp3'):null;
+  const trainingClip=localFileAudio?preload('assets/確定音源/調教_成功.mp3',2):null;
   let cheerSources=[];
   const A=()=>{if(mute)return null;if(!ac){try{ac=new (window.AudioContext||window.webkitAudioContext)();master=ac.createGain();master.gain.value=volGain();master.connect(ac.destination)}catch(e){return null}}if(ac.state==='suspended')ac.resume();return ac};
   const tone=(f,t0,d,type='sine',v=.2,f2)=>{const a=A();if(!a)return;const o=a.createOscillator(),g=a.createGain(),t=a.currentTime+t0;o.type=type;o.frequency.setValueAtTime(f,t);if(f2)o.frequency.exponentialRampToValueAtTime(f2,t+d);
@@ -2029,12 +2029,19 @@ const SFX=(()=>{let ac=null,mute=volLevel===0,crowd=null,master=null;
     g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+Math.min(.02,d/3));if(!loop)g.gain.exponentialRampToValueAtTime(.0005,t+d);s.connect(f).connect(g).connect(master);s.start(t);if(!loop)s.stop(t+d+.05);return {s,g,f}};
   const brass=(notes,v=.09)=>notes.forEach(([n,t,d])=>{const f=440*Math.pow(2,(n-69)/12);tone(f,t,d,'sawtooth',v);tone(f*2,t,d*.8,'square',v*.25);tone(f*1.005,t,d,'sawtooth',v*.6)});
   return {
-    connectMedia(audio,alreadyConnected){
+    connectMedia(audio,alreadyConnected,gain){
       const context=A();
       if(!context?.createMediaElementSource)return false;
       if(alreadyConnected)return true;
       try{
-        context.createMediaElementSource(audio).connect(master);
+        const source=context.createMediaElementSource(audio);
+        if(gain===1)source.connect(master);
+        else{
+          const boost=context.createGain();
+          boost.gain.value=gain;
+          source.connect(boost);
+          boost.connect(master);
+        }
         return true;
       }catch(e){return false}
     },
