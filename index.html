@@ -2139,7 +2139,7 @@ function queueBetweenRaceBgm(rn,r=raceOf(rn)){
     stopBetweenRaceBgm();betweenRaceBgm=null;betweenRaceBgmRace=key;
     const tracks=WEB_BGM[r.grade]||WEB_BGM.OPEN;
     const number=String(tracks[Math.floor(Math.random()*tracks.length)]).padStart(2,'0');
-    betweenRaceBgm=new Audio(`bgm-preview/track-${number}.wav`);
+    betweenRaceBgm=new Audio(`bgm-preview/track-${number}.wav`,.5);
     betweenRaceBgm.loop=true;
     playBetweenRaceBgm();
     return}
@@ -2147,7 +2147,7 @@ function queueBetweenRaceBgm(rn,r=raceOf(rn)){
   if(!source){stopBetweenRaceBgm();return}
   if(betweenRaceBgmRace!==key){
     stopBetweenRaceBgm();
-    betweenRaceBgm=new Audio(Array.isArray(source)?source[Math.floor(Math.random()*source.length)]:source);   // G2・G3は候補からランダム
+    betweenRaceBgm=new Audio(Array.isArray(source)?source[Math.floor(Math.random()*source.length)]:source,.5);   // G2・G3は候補からランダム
     betweenRaceBgm.loop=true;
     betweenRaceBgmRace=key;
   }
