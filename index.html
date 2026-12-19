@@ -2139,7 +2139,7 @@ function queueBetweenRaceBgm(rn,r=raceOf(rn)){
     stopBetweenRaceBgm();betweenRaceBgm=null;betweenRaceBgmRace=key;
     const tracks=WEB_BGM[r.grade]||WEB_BGM.OPEN;
     const number=String(tracks[Math.floor(Math.random()*tracks.length)]).padStart(2,'0');
-    betweenRaceBgm=new Audio(`bgm-preview/track-${number}.wav`,.5);
+    betweenRaceBgm=new Audio(`bgm-preview/track-${number}.wav`,.2);
     betweenRaceBgm.loop=true;
     playBetweenRaceBgm();
     return}
@@ -2147,7 +2147,7 @@ function queueBetweenRaceBgm(rn,r=raceOf(rn)){
   if(!source){stopBetweenRaceBgm();return}
   if(betweenRaceBgmRace!==key){
     stopBetweenRaceBgm();
-    betweenRaceBgm=new Audio(Array.isArray(source)?source[Math.floor(Math.random()*source.length)]:source,.5);   // G2・G3は候補からランダム
+    betweenRaceBgm=new Audio(Array.isArray(source)?source[Math.floor(Math.random()*source.length)]:source,.2);   // G2・G3は候補からランダム
     betweenRaceBgm.loop=true;
     betweenRaceBgmRace=key;
   }
@@ -2451,12 +2451,17 @@ function trainFx(h,T,b0){
   const d={spd:h.spd-b0.spd,sta:h.sta-b0.sta,cond:h.cond-b0.cond};
   const capped=d.spd<.05&&d.sta<.05&&T[2]+T[3]>0;const kk=PIP*Math.max(1,trainGain(h)/1.6),g=(d.spd+d.sta)/kk;/* 星・マスは伸びが大きい時期でも前と同じくらいに */const nst=T[0]==='放牧'?0:capped?1:clamp(Math.round(g*.7+R(-.6,.6)),1,5);
   const success=nst>=4;
-  SFX.trainResult();
   const run=ui.slopeRun={horseId:h.id,race:S.rn,start:performance.now(),before:b0,kind:T[0],success,
     duration:TRAINING_TIMING[T[0]].duration,
     speed:clamp(Math.ceil(d.spd/kk-1e-6),0,5),
     stamina:clamp(Math.ceil(d.sta/kk-1e-6),0,5)};
+  SFX.trainingAmbience(run.kind,run.duration);
   renderIk();
+  if(run.speed+run.stamina>0){
+    setTimeout(()=>{
+      if(ui.slopeRun===run&&S?.rn===run.race&&ui.sub==='train'&&!$('ik').hidden)SFX.trainResult();
+    },Math.max(0,run.start+run.duration*1000-performance.now()));
+  }
   const displayEnd=trainingStarsEnd(run)+1;
   setTimeout(()=>{
     if(ui.slopeRun!==run)return;
