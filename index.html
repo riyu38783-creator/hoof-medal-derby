@@ -2001,7 +2001,6 @@ const SFX=(()=>{let ac=null,mute=volLevel===0,crowd=null,master=null;
     preload('assets/確定音源/調教_普通.mp3'),preload('assets/確定音源/調教_成功.mp3')
   ]:[];
   let trainingClip,cheerSources=[];
-  trainingClips.forEach(clip=>clip.addEventListener('ended',()=>{if(clip===trainingClip)playBetweenRaceBgm()}));
   const A=()=>{if(mute)return null;if(!ac){try{ac=new (window.AudioContext||window.webkitAudioContext)();master=ac.createGain();master.gain.value=volGain();master.connect(ac.destination)}catch(e){return null}}if(ac.state==='suspended')ac.resume();return ac};
   const tone=(f,t0,d,type='sine',v=.2,f2)=>{const a=A();if(!a)return;const o=a.createOscillator(),g=a.createGain(),t=a.currentTime+t0;o.type=type;o.frequency.setValueAtTime(f,t);if(f2)o.frequency.exponentialRampToValueAtTime(f2,t+d);
     g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+.008);g.gain.exponentialRampToValueAtTime(.0005,t+d);o.connect(g).connect(master);o.start(t);o.stop(t+d+.05)};
@@ -2013,7 +2012,6 @@ const SFX=(()=>{let ac=null,mute=volLevel===0,crowd=null,master=null;
     get level(){return volLevel},
     setLevel(n){n=clamp(Math.round(n),0,5);const was=mute;volLevel=n;localStorage.setItem('hizume-vol',String(n));localStorage.setItem('hizume-mute',n?'0':'1');if(master&&ac)master.gain.setTargetAtTime(volGain(),ac.currentTime,.02);window.__setAudioVolume();if(!n&&!was)this.toggle();else if(n&&was)this.toggle(true)},
     get mute(){return mute},toggle(keepStore){mute=!mute;if(keepStore!==true){localStorage.setItem('hizume-mute',mute?'1':'0');if(!mute&&volLevel===0){volLevel=3;localStorage.setItem('hizume-vol','3');window.__setAudioVolume();if(master&&ac)master.gain.value=volGain()}else if(mute){localStorage.setItem('hizume-vol','0');volLevel=0}}if(trainingClip)trainingClip.muted=mute;if(mute){buttonClip?.pause();this.crowdStop();for(const source of cheerSources)source.s.stop();cheerSources=[]}},
-    get trainingPlaying(){return !!trainingClip&&!trainingClip.paused&&!trainingClip.ended},
     trainRecorded(success,fallback){
       if(mute)return;
       if(!localFileAudio){fallback();return}
@@ -2021,11 +2019,9 @@ const SFX=(()=>{let ac=null,mute=volLevel===0,crowd=null,master=null;
       const clip=trainingClip=trainingClips[success?1:0];
       clip.currentTime=0;
       clip.muted=false;
-      betweenRaceBgm?.pause();
       clip.play().catch(()=>{
         if(trainingClip!==clip)return;
         trainingClip=null;
-        playBetweenRaceBgm();
         fallback();
       });
     },
@@ -2101,7 +2097,7 @@ function stopBetweenRaceBgm(){
   betweenRaceBgmRace=null;
 }
 function playBetweenRaceBgm(){
-  if(betweenRaceBgmRace==null||SFX.mute||SFX.trainingPlaying||!betweenRaceBgm||!betweenRaceBgm.paused)return;
+  if(betweenRaceBgmRace==null||SFX.mute||!betweenRaceBgm||!betweenRaceBgm.paused)return;
   betweenRaceBgm.play().catch(()=>{}); // Retry on the next user gesture if autoplay is blocked.
 }
 function queueBetweenRaceBgm(rn,r=raceOf(rn)){
