@@ -2095,27 +2095,6 @@ const SFX=(()=>{let ac=null,mute=volLevel===0,crowd=null,master=null;
       const e=.35+n*.18;brass([[72,e,.16],[76,e+.12,.16],[79,e+.24,.16],[84,e+.36,.6]],.07);[0,1,2,3,4,5].forEach(i=>tone(2600+i*400,e+.4+i*.05,.25,'sine',.05))},
     trainLight(n=1){[0,.16,.32,.48].forEach((t,i)=>noise(t,.06,.07,i%2?700:500,2));for(let k=0;k<n;k++)tone(1175*Math.pow(2,k*3/12),.4+k*.18,.25,'sine',.09)},
     trainRest(){[0,4,7].forEach((x,i)=>tone(392*Math.pow(2,x/12),i*.18,.6,'sine',.08));noise(0,1.2,.03,300,.5,'lowpass')},
-    trainingAmbience(kind,duration){
-      if(mute)return;
-      prepareTrainingSound(A());
-      if(kind==='放牧'){
-        noise(0,Math.min(1.9,duration),.024,900,.55);
-        for(const t of [.42,.65,1.41,1.57])tone(2100,t,.09,'sine',.025,2850);
-        return;
-      }
-      if(kind==='スペシャル'){
-        for(let t=.23;t<duration-.2;t+=.48){
-          noise(t,.19,.095,1000,.8);
-        }
-        return;
-      }
-      const beat=kind==='一杯'?.25:kind==='強め'?.30:kind==='馬なり'?.46:.34;
-      for(let t=.22;t<duration-.2;t+=beat){
-        const progress=t/duration;
-        const volume=kind==='坂路'?.03+.17*progress:.03+.1*Math.sin(Math.PI*progress);
-        noise(t,.09,volume,255,1.3,'lowpass');
-      }
-    },
     // オリジナルの発走ファンファーレ（短い金管風）
     fanfare(){brass([[67,0,.16],[72,.18,.16],[76,.36,.16],[79,.54,.4],[76,.98,.14],[79,1.14,.7]]);brass([[60,.54,.4],[64,1.14,.7]],.05)},
     gate(){noise(0,.08,.3,300,1,'lowpass');tone(1800,0,.6,'triangle',.08);tone(2400,0,.5,'triangle',.05)},
@@ -2471,6 +2450,7 @@ function train(id,i){
   if(i==='sp'){if(!S.tix)return;S.tix--}
   if(S.medals<T[1]||!canRest(h,T))return;
   const b0={spd:h.spd,sta:h.sta,cond:h.cond};
+  SFX.trainResult();
   applyTrain(h,T);save();render();trainFx(h,T,b0);
 }
 function trainFx(h,T,b0){
@@ -2481,17 +2461,13 @@ function trainFx(h,T,b0){
     duration:TRAINING_TIMING[T[0]].duration,
     speed:clamp(Math.ceil(d.spd/kk-1e-6),0,5),
     stamina:clamp(Math.ceil(d.sta/kk-1e-6),0,5)};
-  SFX.trainingAmbience(run.kind,run.duration);
   renderIk();
   setTimeout(()=>{
     if(ui.slopeRun!==run)return;
     run.resultShown=true;
     const score=ui.sub==='train'&&S?.rn===run.race&&!$('ik').hidden
       ?$('ik').querySelector('.slope-score'):null;
-    if(score){
-      score.classList.add('settled');
-      if(run.speed+run.stamina>0)SFX.trainResult();
-    }
+    score?.classList.add('settled');
     setTimeout(()=>{
       if(ui.slopeRun!==run)return;
       ui.slopeRun=null;
@@ -3226,7 +3202,7 @@ $('snd').onclick=e=>{e.stopPropagation();let p=$('volpop');if(p){p.remove();retu
 document.addEventListener('click',e=>{const p=$('volpop');if(p&&!p.contains(e.target)&&e.target.id!=='snd')p.remove()});
 document.addEventListener('click',e=>{
   const button=e.target.closest?.('button,[data-hsel]');
-  if(button&&!button.disabled&&button.id!=='snd'&&!button.closest('#volpop'))SFX.click();
+  if(button&&!button.disabled&&button.id!=='snd'&&!button.closest('#volpop')&&!button.hasAttribute('data-tr'))SFX.click();
 },true);
 $('scr').onclick=e=>{
   const t=e.target.closest('button,[data-hsel]');if(!t||t.disabled)return;const d=t.dataset;
