@@ -3539,7 +3539,7 @@ function boot(d){
 window.claude?.hot?.snapshot?.(()=>({S,field}));
 // 招待制（スマホ版だけ。2026-12-19 ユーザー指定）：LINEで送る合言葉か、合言葉入りのリンク（#k=合言葉）で入る。前から遊んでいる人（セーブあり）はそのまま。
 // 合言葉そのものは書かず、ハッシュだけ置く。パソコン版（file:）は聞かない。合言葉を変えるときは INVITE_HASH を作り直す（'g1ls:'+大文字の合言葉 の SHA-256）
-const INVITE_HASH='b833d3f8d8a57c0318687ddadec9d1fd256fb52422046a126bf5bf00b6298cdb',INVITE_KEY='hizume-invited';
+const INVITE_HASH='8976e58b8817dc497fcabbabce5afef3a8e731813af3c805b6e55c9d2cf9576c',INVITE_KEY='hizume-invited';
 async function inviteOk(code){try{const d=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('g1ls:'+String(code).trim().toUpperCase()));return [...new Uint8Array(d)].map(b=>b.toString(16).padStart(2,'0')).join('')===INVITE_HASH}catch(e){return false}}
 async function inviteGate(go){
   let ok=location.protocol==='file:';try{ok||=localStorage.getItem(INVITE_KEY)==='1'||!!localStorage.getItem(KEY)}catch(e){}
