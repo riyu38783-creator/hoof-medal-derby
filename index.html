@@ -2209,7 +2209,6 @@ function tick(){
   const left=S.phase==='bet'?Math.ceil(BET_T-e):0;
   const cd=$('cd');cd.textContent=S.phase==='bet'?`発走まで ${Math.floor(left/60)}:${String(left%60).padStart(2,'0')}`:S.phase==='race'?'レース中':`次のレース ${Math.max(0,Math.ceil(SLOT-e))}秒`;
   cd.classList.toggle('go',S.phase==='bet'&&left<=10);
-  if(S.phase==='bet'&&left<=5&&left>0&&left!==tick.lastBeep){tick.lastBeep=left;SFX.beep(left===1)}
   updBcd();
 }
 setInterval(tick,250);
@@ -2293,7 +2292,6 @@ function startRace(){
     run.t0=performance.now();
     run.lastF=run.t0;
     slotStart=run.t0-BET_T*1000;
-    if(isGiGate)SFX.gate();
     SFX.crowdStart();
     run.rq=1;requestAnimationFrame(t=>{if(run===pendingRun){run.rq=0;step(t)}});
   };
@@ -2313,12 +2311,7 @@ function startRace(){
   $('snd').addEventListener('click',syncIntroMute);
   intro.addEventListener('pause',()=>$('snd').removeEventListener('click',syncIntroMute),{once:true});
   fallbackTimer=setTimeout(finishIntro,15000);
-  const useSynthIntro=()=>{
-    if(run!==pendingRun||Number.isFinite(run.t0))return;
-    if(isGiGate)SFX.fanfare();
-    finishIntro();
-  };
-  if(localFileAudio)intro.play().catch(useSynthIntro);else useSynthIntro();
+  if(localFileAudio)intro.play().catch(finishIntro);else finishIntro();
   // rAFが止まる環境でも動くように保険
   const guard=setInterval(()=>{if(run!==pendingRun||S.phase!=='race'){clearInterval(guard);$('snd').removeEventListener('click',syncIntroMute);return}if(Number.isFinite(run.t0)&&!run.rq&&performance.now()-(run.lastF||0)>120)step(performance.now())},60);
 }
