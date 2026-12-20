@@ -3117,8 +3117,7 @@ function renderStableData(h,ms){
       `<span class="${won.has(name)?'won':''}"><b class="gi-title">${esc(name.replace(/\((春|秋)\)/,'　$1'))}</b></span>`).join('')}</div></section>
     <section class="pn"><h4>${tabs.find(([id])=>id===tab)?.[1]||'戦績'}</h4><div class="data-body">${detail}</div></section>
     <div class="data-tabs">${tabs.map(([id,name])=>`<button class="${(ui.ownerView?id==='owner':tab===id)?'on':''}" aria-pressed="${ui.ownerView?id==='owner':tab===id}" data-data-tab="${id}">${name}</button>`).join('')}
-      <div class="user-actions">${tab==='user'&&!ui.ownerView?`${S.medals<10?'<button class="gold" data-act="refill">メダル補充 +100</button>':''}
-      <button class="red" data-act="reset">最初からやり直す</button>`:''}</div></div>
+      <div class="user-actions">${tab==='user'&&!ui.ownerView?`${S.medals<10?'<button class="gold" data-act="refill">メダル補充 +100</button>':''}`:''}</div></div>
     </div><section class="pn hl record-list"><h4>持ち馬の戦績</h4><div class="rgrid"><div class="rr hd"><span>番</span><span>馬名</span><span>性齢</span><span>獲得賞金</span><span>通算</span><span>4走前</span><span>3走前</span><span>2走前</span><span>前走</span></div>${rows}</div></section></div>`;
 }
 
@@ -3314,11 +3313,12 @@ $('scr').onclick=e=>{
   if(d.act==='special-guide'){showSpecialGuide();return}
   if(d.act==='guide'){
     modal(`<h2>ガイド</h2><p class="ped">・BET受付は60秒。発走後のレースは約30秒で、そのあと結果を表示します。<br>・<b>育成</b>：購入 → 調教 → 出馬登録。早熟3〜5戦・普通5〜8戦・晩成8〜10戦くらいでピーク（馬によって違う）。ピーク後は稼いだ賞金に応じて能力が落ちるので、調教で戻します。<br>・体重は理想から8kg以上ずれると不利。調子（コンディション）も大事です。<br>・<b>馬券</b>：単勝・馬連。払戻率は約90%。<br>・見えない裏能力（末脚・根性）があり、コメントにヒントが出ます。<br>・スマホ版でも、レースや調教に合わせて確定音源が流れます。</p>
-    ${syncPanel()}<div class="row"><button id="save-export">セーブを書き出す</button><button id="save-import">セーブを読み込む</button></div>
+    ${syncPanel()}<div class="row"><button id="save-export">セーブを書き出す</button><button id="save-import">セーブを読み込む</button><button class="red" id="guide-reset" data-act="reset" style="margin-left:auto">最初からやり直す</button></div>
     <p id="save-note" class="hint" role="status"></p><button class="gold" id="no" style="width:100%">閉じる</button>`);
     $('no').onclick=closeModal;
     $('save-export').onclick=exportSave;
     $('save-import').onclick=importSave;
+    $('guide-reset').onclick=()=>$('scr').onclick({target:$('guide-reset')});   // やり直しはガイドのセーブ欄の右端だけ（間違えて押さないように）
     bindSync();syncNote();
   }
   if(d.act==='refill'){S.medals+=100;save();render()}
