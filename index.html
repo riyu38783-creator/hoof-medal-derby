@@ -2182,6 +2182,17 @@ function queueBetweenRaceBgm(rn,r=raceOf(rn)){
 document.addEventListener('click',playBetweenRaceBgm);
 
 let raceAnnouncement,preparedAnnouncement,announcedField,blockedAnnouncement;
+let commentedField,lastRaceComment=0;
+function playRaceComment(){
+  if(!field||field!==announcedField||field===commentedField||S?.phase!=='bet'||document.hidden||SFX.mute||BET_T-elapsed()<8)return;
+  commentedField=field;
+  const choices=lastRaceComment?7:8;
+  let comment=1+crypto.getRandomValues(new Uint32Array(1))[0]%choices;
+  if(lastRaceComment&&comment>=lastRaceComment)comment++;
+  lastRaceComment=comment;
+  raceAnnouncement.src='assets/race_announcements/comment-'+comment+'.mp3';
+  raceAnnouncement.play().catch(()=>{});
+}
 function updateRaceAnnouncement(betElapsed,fromTap=false){
   if(!localFileAudio||CATCHUP||document.hidden||announcedField===field||SFX.mute||betElapsed<0)return;
   if(betElapsed>10&&(!fromTap||blockedAnnouncement!==field||BET_T-betElapsed<16))return;
@@ -2191,6 +2202,7 @@ function updateRaceAnnouncement(betElapsed,fromTap=false){
     if(!raceAnnouncement){
       raceAnnouncement=new Audio(path,1.2);
       raceAnnouncement.preload='auto';
+      raceAnnouncement.addEventListener('ended',playRaceComment);
     }else{
       raceAnnouncement.pause();
       raceAnnouncement.src=path;
