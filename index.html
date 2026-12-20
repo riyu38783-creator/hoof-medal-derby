@@ -1464,12 +1464,21 @@ function condWave(h,rn){if(h.cph==null)h.cph=RI(0,CPER-1);const k=((rn+h.cph)%CP
 // 上り調子のときは、レースをまたいで上がるのは波の半分だけ。残りの半分はその回に調教すると上がる（h.cup）。2026-12-19 ユーザー指定
 function slotCond(h){
   const wave=condWave(h,S.rn),d=wave-condWave(h,S.rn-1);
-  const relief=h.gentleTraining&&d<0?-d/2:0;
+  const gentle=h.gentleTraining;
   delete h.gentleTraining;
+  h.gentleStreak=gentle?Math.min(2,(h.gentleStreak||0)+1):0;
+  const continuing=h.gentleStreak>=2, before=h.cond;
+  if(continuing&&d<0){
+    h.cond=clamp(before+5,0,100);
+    startRising(h);
+    return;
+  }
+  const relief=gentle&&d<0?-d/2:0;
   h.cmod=(h.cmod||0)*.4;
   h.cup=0;
   if(d>0){h.cmod-=d/2;h.cup=d/2}
   h.cond=clamp(wave+h.cmod+relief,0,100);
+  if(continuing&&h.cond<before){h.cmod+=before-h.cond;h.cond=before}
 }
 // 買ったばかりの馬は上り調子から（今の調子に近い上り側の位置に波を合わせる）
 function startRising(h){const k=h.cond>=65?3:h.cond>=45?2:1;h.cph=((k-S.rn)%CPER+CPER)%CPER;h.cmod=h.cond-condWave(h,S.rn);h.cup=0}
