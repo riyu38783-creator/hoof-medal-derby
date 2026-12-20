@@ -2218,7 +2218,7 @@ document.addEventListener('click',playBetweenRaceBgm);
 let raceAnnouncement,preparedAnnouncement,announcedField,blockedAnnouncement;
 let commentedField,lastRaceComment=0;
 let commentaryEnabled=localStorage.getItem('hizume-commentary')!=='0';
-const raceAnnouncementVersion=location.protocol==='file:'?'':'?v=pa-order-4';
+const raceAnnouncementVersion=location.protocol==='file:'?'':'?v=pa-order-5';
 function playRaceComment(){
   if(!commentaryEnabled||!field||field!==announcedField||field===commentedField||S?.phase!=='bet'||document.hidden||SFX.mute)return;
   const remaining=BET_T-elapsed();
