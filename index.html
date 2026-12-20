@@ -1462,7 +1462,15 @@ const CPER=8;  // 調子の波：8レースで1周（上がる→MAX→下がる
 function condWave(h,rn){if(h.cph==null)h.cph=RI(0,CPER-1);const k=((rn+h.cph)%CPER+CPER)%CPER;
   return [15,35,55,75,92,100,70,40][k]}
 // 上り調子のときは、レースをまたいで上がるのは波の半分だけ。残りの半分はその回に調教すると上がる（h.cup）。2026-12-19 ユーザー指定
-function slotCond(h){const d=condWave(h,S.rn)-condWave(h,S.rn-1);h.cmod=(h.cmod||0)*.4;h.cup=0;if(d>0){h.cmod-=d/2;h.cup=d/2}h.cond=clamp(condWave(h,S.rn)+h.cmod,0,100)}
+function slotCond(h){
+  const wave=condWave(h,S.rn),d=wave-condWave(h,S.rn-1);
+  const relief=h.gentleTraining&&d<0?-d/2:0;
+  delete h.gentleTraining;
+  h.cmod=(h.cmod||0)*.4;
+  h.cup=0;
+  if(d>0){h.cmod-=d/2;h.cup=d/2}
+  h.cond=clamp(wave+h.cmod+relief,0,100);
+}
 // 買ったばかりの馬は上り調子から（今の調子に近い上り側の位置に波を合わせる）
 function startRising(h){const k=h.cond>=65?3:h.cond>=45?2:1;h.cph=((k-S.rn)%CPER+CPER)%CPER;h.cmod=h.cond-condWave(h,S.rn);h.cup=0}
 const condTrend=h=>condWave(h,S.rn+1)-condWave(h,S.rn);
@@ -2478,6 +2486,7 @@ function applyTrain(h,T){
     h.cmod=h.cond-condWave(h,S.rn);
   }
   if(h.wt!=null)h.wt+=(WT[nm]||0)+R(-1,1);
+  if(nm==='馬なり')h.gentleTraining=true;
   S.trained[h.id]=nm;S.medals-=cost;S.trainTot+=cost;h.cost=(h.cost||0)+cost;
   return {spd:(ps+bs)*PIP*gain,sta:(pt+bt)*PIP*gain};   // 星は能力の上限に関係なく、本来の伸びで出す
 }
