@@ -1480,6 +1480,21 @@ function migrateConditionWave(h,rn){
   h.cmod=(h.cmod||0)+CONDITION_WAVE[newPhase]-condWave(h,rn);
 }
 // 上り調子の回は自然上昇を半分、残り半分を調教時に反映する。
+function advanceRaceCondition(h,r,cost){
+  const rn=S.rn, nearMax=h.cond>=95;
+  condWave(h,rn);
+  const advance=r.special||r.grade==='GI'||r.grade==='GII'?3:2;
+  let target=((rn+h.cph+advance)%CPER+CPER)%CPER;
+  const descending=CPER-2;
+  if(nearMax&&target<descending)target=descending;
+  h.cph=((target-rn)%CPER+CPER)%CPER;
+  h.conditionCycle=CPER;
+  h.cond=clamp(h.cond-cost,0,nearMax?85:100);
+  h.cmod=h.cond-condWave(h,rn);
+  h.cup=0;
+  delete h.gentleTraining;
+  h.gentleStreak=0;
+}
 function slotCond(h){
   const wave=condWave(h,S.rn),d=wave-condWave(h,S.rn-1);
   const gentle=h.gentleTraining;
@@ -2450,7 +2465,7 @@ function finish(){
     const sr=S.sires.find(s=>s.id===h.sire);
     if(p&&sr){sr.ey+=p;sr.et+=p;if(pos===0)sr.wins++;if(sr.owner==='p'&&x.pid==null){const fee=Math.max(1,Math.round(p*.1));S.medals+=fee;pl.push(`種付け料収入 +${fee}（${sr.name}産駒）`)}}
     if(x.pid==null)return;
-    h.starts++;h.last=S.rn;h.cmod=(h.cmod||0)-fatigue.condition;h.cond=clamp(h.cond-fatigue.condition,0,100);h.wt-=RI(4,8);h.form=[...(h.form||[]),pos+1].slice(-5);
+    h.starts++;h.last=S.rn;advanceRaceCondition(h,r,fatigue.condition);h.wt-=RI(4,8);h.form=[...(h.form||[]),pos+1].slice(-5);
     const result={year:yearOf(S.rn),month:monthOf(S.rn),name:r.name,grade:r.grade,dist:r.dist,
       place:pos+1,runners:o.length,prize:p||0,special:r.special};
     h.qualifyingWins??=(h.raceHistory||[]).filter(old=>old.place===1&&!old.special&&old.grade!=='OPEN');
