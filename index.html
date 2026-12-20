@@ -192,7 +192,6 @@ tr.mine td:nth-child(2){color:var(--gold)}
 .stable-data .profile p,.stable-data .data-body p{margin:4px 0}
 .stable-data th,.stable-data td{padding:3px 6px;font-size:11px}
 .stable-data .record-list td:nth-child(n+4):nth-child(-n+7){background:#e8ecf0}
-.stable-data .record-list .gi-win{color:#644000;background:#ffe38c}
 .stable-data .record-list tbody tr.on{outline:2px solid #68bf91;outline-offset:-2px}
 .stable-data .record-list tbody tr[data-hsel]{cursor:pointer}
 .horse-record table{width:100%;font-size:12px}.horse-record th,.horse-record td{text-align:left;padding:4px}
@@ -841,7 +840,6 @@ button:disabled{box-shadow:none}
 .stable-data .ticket-values span{background:#f4edd6;border-radius:3px;padding:1px 3px;text-align:right;white-space:nowrap}
 .stable-data .ticket-values small{display:inline;font-size:9px;margin-right:3px}
 .stable-data.user-skin .record-list td:nth-child(n+4):nth-child(-n+7){background:#e6dce8;text-align:center}
-.stable-data.user-skin .record-list td.gi-win{background:#f0ce7f;color:#573715;font-weight:800}
 .stable-data.user-skin-red{--user-skin-image:url(assets/user_data_red.png);--user-panel:#321523;position:relative}
 .stable-data.user-skin-red .stable-data-top{position:absolute;inset:9% 1% 47% 1%;grid-template-columns:39.7% minmax(0,1fr) 15.5%;gap:8px}
 .stable-data.user-skin-red .stable-data-top>section:first-child{background:transparent;border:0;box-shadow:none;position:relative}
@@ -1027,7 +1025,6 @@ button:disabled{box-shadow:none}
 #ik .stable-data.user-skin-red .record-list .rr>span{display:flex;align-items:center;justify-content:center;min-width:0;overflow:hidden;white-space:nowrap;padding:0 5px;font-size:11px;line-height:1.1;font-weight:700;color:#2c1a20}
 #ik .stable-data.user-skin-red .record-list .rr.hd>span{color:#ffe6bb;font-weight:800}
 #ik .stable-data.user-skin-red .record-list .rr>.hn{justify-content:flex-start}#ik .stable-data.user-skin-red .record-list .rr>.num{justify-content:flex-end;padding-right:10px}
-#ik .stable-data.user-skin-red .record-list .rr>.gi-win{background:#ffd76a99}
 #ik .stable-data.user-skin-red .record-list .rr.on{background:#ffffff70;box-shadow:inset 0 0 0 2px #68bf91}#ik .stable-data.user-skin-red .record-list .rr[data-hsel]{cursor:pointer}
 /* 出馬表：同じレースにほかの馬が登録済みなら「締切」（赤、押せない） */
 #ik .ebtn.shime,.ebtn.shime{background:linear-gradient(#d23040,#8a0f1c)!important;color:#ffe3e3!important;box-shadow:none!important;opacity:1}
@@ -3125,7 +3122,7 @@ function renderStableData(h,ms){
     const form=Array.from({length:4},(_,i)=>recent[3-i]);
     return `<div data-hsel="${horse.id}" class="rr${horse.id===selected?.id?' on':''}"><span class="no">${k+1}</span><span class="hn">${esc(horse.name)}</span>
       <span>${esc(horse.sex)}${horse.age}</span><span class="num">${money(horse.earn)}</span><span>${recordLine(horse)}</span>
-      ${form.map(r=>`<span${r?.grade==='GI'&&r.place===1?' class="gi-win"':''}>${r?`${r.grade?`<span class="grade g-${esc(r.grade)}">${r.grade==='OPEN'?'OP':esc(r.grade)}</span>`:''}${r.place}着`:'—'}</span>`).join('')}</div>`;
+      ${form.map(r=>`<span>${r?`${r.grade?`<span class="grade g-${esc(r.grade)}">${r.grade==='OPEN'?'OP':esc(r.grade)}</span>`:''}${r.place}着`:'—'}</span>`).join('')}</div>`;
   }).join('')+Array.from({length:Math.max(0,7-ms.length)},(_,k)=>`<div class="rr empty"><span class="no">${ms.length+k+1}</span>${'<span></span>'.repeat(8)}</div>`).join('');
   $('ik').innerHTML=`<div class="stable-data user-skin user-skin-red"><div class="stable-data-top">
     <section class="pn gi-panel"><h4>${tab==='record'?'馬のGIタイトル':'厩舎のGIタイトル'}　${won.size} / ${GI_LIST.length}</h4><div class="data-body gi-wall">${GI_LIST.map(name=>
