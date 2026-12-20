@@ -2568,7 +2568,7 @@ function trainFx(h,T,b0,ng){
       ui.slopeRun=null;
       if(ui.sub==='train'&&S?.rn===run.race&&!$('ik').hidden)renderIk();
     },1500);
-  },Math.max(0,run.start+run.duration*1000-performance.now()));
+  },Math.max(0,run.start+(run.duration-SLOPE_STAR_EARLY)*1000-performance.now()));
 }
 const TRAINING_TIMING={
   '坂路':{duration:3.7},
@@ -2577,10 +2577,11 @@ const TRAINING_TIMING={
   '一杯':{duration:3.7,fps:14},
   'スペシャル':{duration:2.9,fps:3},'放牧':{duration:3.2,fps:2}
 };
-const SLOPE_STAR_GAP=0,SLOPE_STAR_DURATION=.28;   // 星は全部同時に点灯（ユーザー指定）
+const SLOPE_STAR_GAP=0,SLOPE_STAR_DURATION=.28,SLOPE_STAR_EARLY=.2;   // 星は調教の動きが終わる0.2秒前に点灯（ユーザー指定）
+   // 星は全部同時に点灯（ユーザー指定）
 function trainingStarsEnd(run){
   const stars=run.speed+run.stamina;
-  return run.duration+(stars?(stars-1)*SLOPE_STAR_GAP+SLOPE_STAR_DURATION:0);
+  return run.duration-SLOPE_STAR_EARLY+(stars?(stars-1)*SLOPE_STAR_GAP+SLOPE_STAR_DURATION:0);
 }
 function slopeGauge(run,stat,horse){
   if(!run)return '';
