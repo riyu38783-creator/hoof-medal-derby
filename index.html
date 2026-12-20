@@ -2025,7 +2025,7 @@ const localFileAudio=true;
 const SFX=(()=>{let ac=null,mute=volLevel===0,crowd=null,master=null;
   const preload=(src,gain)=>{const audio=new Audio(src,gain);audio.preload='auto';return audio};
   const trainingPath='assets/確定音源/調教_成功.mp3';
-  const trainingClip=location.protocol==='file:'?preload(trainingPath,.6):null;   // 調教音は 2→1→.6（2026-12-19 半分、2026-12-20 もう少し小さく）
+  const trainingClip=location.protocol==='file:'?preload(trainingPath,.3):null;
   let trainingBuffer,trainingLoad,trainingVoice,lastClick=-Infinity,cheerSources=[];
   const A=()=>{if(mute)return null;if(!ac){try{ac=new (window.AudioContext||window.webkitAudioContext)();master=ac.createGain();master.gain.value=volGain();master.connect(ac.destination)}catch(e){return null}}if(ac.state==='suspended')ac.resume();return ac};
   function prepareTrainingSound(context){
@@ -2067,15 +2067,15 @@ const SFX=(()=>{let ac=null,mute=volLevel===0,crowd=null,master=null;
         trainingClip.pause();
         trainingClip.currentTime=0;
         trainingClip.muted=false;
-        trainingClip.play().catch(error=>{if(error.name!=='AbortError')tone(1750,0,.16,'triangle',.055)});
+        trainingClip.play().catch(error=>{if(error.name!=='AbortError')tone(1750,0,.16,'triangle',.0275)});
         return;
       }
       const context=A();
       trainingVoice?.stop();
-      if(!context||!trainingBuffer){tone(1750,0,.16,'triangle',.055);return}
+      if(!context||!trainingBuffer){tone(1750,0,.16,'triangle',.0275);return}
       const voice=trainingVoice=context.createBufferSource(), gain=context.createGain();
       voice.buffer=trainingBuffer;
-      gain.gain.value=.6;
+      gain.gain.value=.3;
       voice.connect(gain).connect(master);
       voice.onended=()=>{if(trainingVoice===voice)trainingVoice=null;voice.disconnect();gain.disconnect()};
       voice.start();
