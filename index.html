@@ -2162,13 +2162,48 @@ function queueBetweenRaceBgm(rn,r=raceOf(rn)){
 }
 document.addEventListener('click',playBetweenRaceBgm);
 
+let raceAnnouncement,preparedAnnouncement,announcedField,blockedAnnouncement;
+function updateRaceAnnouncement(betElapsed,fromTap=false){
+  if(!localFileAudio||CATCHUP||document.hidden||announcedField===field||SFX.mute||betElapsed<0)return;
+  if(betElapsed>10&&(!fromTap||blockedAnnouncement!==field||BET_T-betElapsed<16))return;
+  if(!fromTap&&blockedAnnouncement===field)return;
+  if(preparedAnnouncement!==field){
+    const path='assets/race_announcements/'+encodeURIComponent(field.race.name)+'.mp3';
+    if(!raceAnnouncement){
+      raceAnnouncement=new Audio(path,1.2);
+      raceAnnouncement.preload='auto';
+    }else{
+      raceAnnouncement.pause();
+      raceAnnouncement.src=path;
+    }
+    preparedAnnouncement=field;
+  }
+  if(betElapsed>=4){
+    const currentField=field;
+    announcedField=currentField;
+    blockedAnnouncement=null;
+    raceAnnouncement.currentTime=0;
+    raceAnnouncement.play().catch(error=>{
+      if(field===currentField&&error.name==='NotAllowedError'){
+        announcedField=null;
+        blockedAnnouncement=currentField;
+      }
+    });
+  }
+}
+document.addEventListener('click',()=>{
+  if(S?.phase==='bet'&&field)updateRaceAnnouncement(elapsed(),true);
+});
 function elapsed(){return (performance.now()-slotStart)/1000}
 function tick(){
   if(document.hidden||backgroundSlot!==null)return;
   if(resumeCheck){resumeCheck();return}
   if(!S||!field)return;
   const e=elapsed();
-  if(S.phase==='bet'&&e>=BET_T)startRace();
+  if(S.phase==='bet'){
+    updateRaceAnnouncement(e);
+    if(e>=BET_T)startRace();
+  }
   if(S.phase==='race'&&run&&(performance.now()-run.t0)/1000>=(run.dur||RACE_DUR)+3)finish();
   if(S.phase==='result'&&e>=SLOT)nextSlot();
   const left=S.phase==='bet'?Math.ceil(BET_T-e):0;
@@ -2180,6 +2215,7 @@ function tick(){
 setInterval(tick,250);
 function startRace(){
   if(!field||S.phase!=='bet')return;
+  raceAnnouncement?.pause();
   stopBetweenRaceBgm();
   const sim=()=>simRace(field.runners.map(rh),field.race.dist,true,field.runners.map(x=>x.jk));const res=field.shared?seeded(Math.imul(field.g,40503)^0x7ace,sim):sim();
   run={...res,tick:0,t0:Infinity,said:{},lastF:performance.now()};
@@ -3160,7 +3196,7 @@ function renderBoard(){
 function updBcd(){const c=$('bcd');if(!c)return;const left=Math.max(0,Math.ceil(BET_T-elapsed()));c.textContent=`BET受付中 ${left}`;c.classList.toggle('go',left<=10)}
 const sndIcon=()=>{const n=SFX.level;$('snd').textContent=n?'🔊'+n:'🔇';$('snd').title=n?`音量 ${n}/5`:'消音'};
 sndIcon();
-const setVol=n=>{const wasMute=SFX.mute;SFX.setLevel(n);sndIcon();if(SFX.mute)betweenRaceBgm?.pause();else{if(wasMute)playBetweenRaceBgm();SFX.click()}const p=$('volpop');if(p)p.querySelectorAll('[data-vol]').forEach(b=>b.classList.toggle('on',+b.dataset.vol<=SFX.level&&+b.dataset.vol>0))};
+const setVol=n=>{const wasMute=SFX.mute;SFX.setLevel(n);sndIcon();if(SFX.mute){betweenRaceBgm?.pause();raceAnnouncement?.pause()}else{if(wasMute)playBetweenRaceBgm();SFX.click()}const p=$('volpop');if(p)p.querySelectorAll('[data-vol]').forEach(b=>b.classList.toggle('on',+b.dataset.vol<=SFX.level&&+b.dataset.vol>0))};
 $('snd').onclick=e=>{e.stopPropagation();let p=$('volpop');if(p){p.remove();return}
   p=document.createElement('div');p.id='volpop';p.setAttribute('role','group');p.setAttribute('aria-label','音量');
   p.innerHTML=`<button data-volstep="-1" aria-label="小さく">－</button>${[1,2,3,4,5].map(n=>`<button data-vol="${n}" class="${n<=SFX.level?'on':''}" aria-label="音量${n}"></button>`).join('')}<button data-volstep="1" aria-label="大きく">＋</button><button data-vol="0" class="mute">消音</button>`;
@@ -3275,6 +3311,7 @@ function modal(h){$('modal').innerHTML=h;$('ov').hidden=false}
 function closeModal(){$('ov').hidden=true;$('ov').onclick=null}
 let resumeCheck=null,resumePending=false,backgroundSlot=null;
 function suspendInBackground(){
+  raceAnnouncement?.pause();
   if(!S||resumePending||backgroundSlot!==null)return;
   backgroundSlot=shTarget();
   save();
