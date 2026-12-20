@@ -1152,6 +1152,7 @@ button,[data-hsel]{touch-action:manipulation}
 .slope-score.settled i.lit{color:var(--lit);text-shadow:0 0 5px var(--lit);animation:slope-star .28s both}
 #menu .special-guide-btn{height:34px;min-height:34px}
 .stage.bet .bmode .special-guide-btn{height:37px;min-height:37px}
+.stage.bet .bmode .commentary-btn[aria-pressed='false']{filter:saturate(.3)}
 </style>
 
 
@@ -2216,9 +2217,10 @@ document.addEventListener('click',playBetweenRaceBgm);
 
 let raceAnnouncement,preparedAnnouncement,announcedField,blockedAnnouncement;
 let commentedField,lastRaceComment=0;
+let commentaryEnabled=localStorage.getItem('hizume-commentary')!=='0';
 const raceAnnouncementVersion=location.protocol==='file:'?'':'?v=pa-order-4';
 function playRaceComment(){
-  if(!field||field!==announcedField||field===commentedField||S?.phase!=='bet'||document.hidden||SFX.mute)return;
+  if(!commentaryEnabled||!field||field!==announcedField||field===commentedField||S?.phase!=='bet'||document.hidden||SFX.mute)return;
   const remaining=BET_T-elapsed();
   if(remaining<3)return;
   commentedField=field;
@@ -2235,7 +2237,7 @@ function playRaceComment(){
   raceAnnouncement.play().catch(()=>{});
 }
 function updateRaceAnnouncement(betElapsed,fromTap=false){
-  if(!localFileAudio||CATCHUP||document.hidden||announcedField===field||SFX.mute||betElapsed<0)return;
+  if(!commentaryEnabled||!localFileAudio||CATCHUP||document.hidden||announcedField===field||SFX.mute||betElapsed<0)return;
   if(betElapsed>10&&(!fromTap||blockedAnnouncement!==field||BET_T-betElapsed<16))return;
   if(!fromTap&&blockedAnnouncement===field)return;
   if(preparedAnnouncement!==field){
@@ -2908,7 +2910,7 @@ function addBet(type,sel){
 function addBets(type,list){
   if(!field||S.phase!=='bet'||!list.length||S.medals<ui.amt*list.length)return;
   list.forEach(sel=>{const od=oddsOf(type,sel);const ex=S.bets.find(b=>b.type===type&&b.sel.join()===sel.join());if(ex)ex.amt+=ui.amt;else S.bets.push({type,sel:[...sel],amt:ui.amt,od});S.medals-=ui.amt;S.spent+=ui.amt});
-  SFX.medal();save();render();  // 買い目は残す（選び直すで消す）
+  SFX.medal();save();render();  // BOXの選択は残す
 }
 function quinellaFlow(axis,count){
   if(!Number.isInteger(axis)||axis<0||axis>=count)return [];
@@ -3240,9 +3242,9 @@ function renderBoard(){
       <div class="pn bctl bbox"><b class="lt">BOX</b><div class="nums" role="group" aria-label="馬番を選択">${field.runners.map((_,i)=>{const w=waku(i,n);return `<button class="nb ${ui.box.includes(i)?'on':''}" data-box="${i}" style="background:${GATE[w]};color:${GATE_INK[w]}">${i+1}</button>`}).join('')}</div>
         <div class="bet-actions"><button class="boxbet" data-act="combo" ${cs.length&&cs.length<=200&&S.medals>=cs.length*ui.amt?'':'disabled'}>BOX BET${cs.length?' '+cs.length+'点':''}</button><button data-act="cancel" ${S.bets.length?'':'disabled'}>CANCEL</button></div></div>
       <div class="pn bctl bamt"><b class="lt">BET枚数</b><button class="roul" data-roul="1" title="タップで枚数切替"><small>BET</small><b>${ui.amt}</b><span class="dots">${[1,3,5,10,30,50,100].map(a=>`<i class="${ui.amt===a?'on':''}"></i>`).join('')}</span></button>
-        <div class="row"><button data-act="clr">選び直す</button><button class="red" data-act="go"${SHARED?' style="display:none"':''}>すぐ発走</button></div></div>
+        <div class="row"><button class="red" data-act="go"${SHARED?' style="display:none"':''}>すぐ発走</button></div></div>
     </div>
-      <div class="pn bmode"><button class="mode ik" data-mode="ik">育成</button><button class="mode bk on" data-mode="bk">馬券</button><span class="sp"></span><button class="special-guide-btn" data-act="special-guide">隠しレース</button><button class="gd" data-act="guide">ガイド</button></div></div></div>`;
+      <div class="pn bmode"><button class="mode ik" data-mode="ik">育成</button><button class="mode bk on" data-mode="bk">馬券</button><span class="sp"></span><button class="special-guide-btn commentary-btn" data-act="commentary" aria-pressed="${commentaryEnabled}">${commentaryEnabled?'実況あり':'実況なし'}</button><button class="special-guide-btn" data-act="special-guide">隠しレース</button><button class="gd" data-act="guide">ガイド</button></div></div></div>`;
   updBcd();
 }
 function updBcd(){const c=$('bcd');if(!c)return;const left=Math.max(0,Math.ceil(BET_T-elapsed()));c.textContent=`BET受付中 ${left}`;c.classList.toggle('go',left<=10)}
@@ -3281,11 +3283,18 @@ $('scr').onclick=e=>{
   if(d.pos!=null){const p=ui.pos[+d.pos],i=+d.i;ui.pos[+d.pos]=p.includes(i)?p.filter(x=>x!==i):[...p,i];render();return}
   if(d.box!=null){const i=+d.box;ui.box=ui.box.includes(i)?ui.box.filter(x=>x!==i):[...ui.box,i];render();return}
   if(d.act==='combo'){const ty=isOrd(ui.bt)?ui.bt:ui.bt==='単複'?'馬連':ui.bt,cs=selCombos(ty);if(cs.length<=200)addBets(ty,cs)}
-  if(d.act==='clr'){ui.pos=[[],[],[]];ui.box=[];render()}
   if(d.amt){ui.amt=+d.amt;render();return}if(d.roul){const A=[1,3,5,10,30,50,100];ui.amt=A[(A.indexOf(ui.amt)+1)%A.length];render();return}
   if(d.act==='bmode'){ui.amt=ui.amt===1?5:ui.amt===5?10:1;render()}
   if(d.act==='cancel')cancelBets();
   if(d.act==='go'&&S.phase==='bet'){slotStart=performance.now()-BET_T*1000;tick()}
+  if(d.act==='commentary'){
+    commentaryEnabled=!commentaryEnabled;
+    localStorage.setItem('hizume-commentary',commentaryEnabled?'1':'0');
+    if(!commentaryEnabled)raceAnnouncement?.pause();
+    t.setAttribute('aria-pressed',String(commentaryEnabled));
+    t.textContent=commentaryEnabled?'実況あり':'実況なし';
+    return;
+  }
   if(d.act==='special-guide'){showSpecialGuide();return}
   if(d.act==='guide'){
     modal(`<h2>ガイド</h2><p class="ped">・BET受付は60秒。発走後のレースは約30秒で、そのあと結果を表示します。<br>・<b>育成</b>：購入 → 調教 → 出馬登録。早熟3〜5戦・普通5〜8戦・晩成8〜10戦くらいでピーク（馬によって違う）。ピーク後は稼いだ賞金に応じて能力が落ちるので、調教で戻します。<br>・体重は理想から8kg以上ずれると不利。調子（コンディション）も大事です。<br>・<b>馬券</b>：単勝・馬連。払戻率は約90%。<br>・見えない裏能力（末脚・根性）があり、コメントにヒントが出ます。<br>・スマホ版でも、レースや調教に合わせて確定音源が流れます。</p>
