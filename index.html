@@ -1459,10 +1459,27 @@ function newHorse(o){
 function pickSire(){const w=S.sires.map(s=>1+s.ey/40);let t=Math.random()*w.reduce((a,b)=>a+b,0);for(let j=0;j<w.length;j++){t-=w[j];if(t<=0)return S.sires[j]}return S.sires[0]}
 const sireOf=h=>S.sires.find(s=>s.id===h.sire);
 function eligible(h,r){if(h.retired||h.age<2)return false;if(h.owner==='p'&&h.earn<(r.minE||0))return false;if(r.special&&h.owner==='p'&&!specialEligible(h,r.special,r.season))return false;const m=r.cond.match(/(\d)(?:歳|上)/),up=r.cond.includes('上');if(m&&(up?h.age<+m[1]:h.age!==+m[1]))return false;if(r.cond.includes('牝')&&h.sex!=='牝')return false;if(r.cond.includes('牡')&&h.sex!=='牡')return false;return true}
-const CPER=8;  // 調子の波：8レースで1周（上がる→MAX→下がる）
-function condWave(h,rn){if(h.cph==null)h.cph=RI(0,CPER-1);const k=((rn+h.cph)%CPER+CPER)%CPER;
-  return [15,35,55,75,92,100,70,40][k]}
-// 上り調子のときは、レースをまたいで上がるのは波の半分だけ。残りの半分はその回に調教すると上がる（h.cup）。2026-12-19 ユーザー指定
+const CONDITION_WAVE=[15,35,55,75,92,100,100,100,70,40];
+const CPER=CONDITION_WAVE.length;
+function condWave(h,rn){
+  if(h.cph==null){h.cph=RI(0,CPER-1);h.conditionCycle=CPER}
+  const phase=((rn+h.cph)%CPER+CPER)%CPER;
+  const base=CONDITION_WAVE[phase];
+  if(base===100)return base;
+  // 馬と枠が同じなら再描画や再開で変わらない、最大3ポイントの個体差。
+  let seed=Math.imul((h.id||0)+1,0x45d9f3b)^Math.imul(rn+1,0x27d4eb2d);
+  seed=Math.imul(seed^(seed>>>16),0x45d9f3b)>>>0;
+  return base+(seed%7)-3;
+}
+function migrateConditionWave(h,rn){
+  if(h.cph==null||h.conditionCycle===CPER)return;
+  const oldPhase=((rn+h.cph)%8+8)%8;
+  const newPhase=oldPhase>=6?oldPhase+2:oldPhase;
+  h.cph=((newPhase-rn)%CPER+CPER)%CPER;
+  h.conditionCycle=CPER;
+  h.cmod=(h.cmod||0)+CONDITION_WAVE[newPhase]-condWave(h,rn);
+}
+// 上り調子の回は自然上昇を半分、残り半分を調教時に反映する。
 function slotCond(h){
   const wave=condWave(h,S.rn),d=wave-condWave(h,S.rn-1);
   const gentle=h.gentleTraining;
@@ -1482,7 +1499,7 @@ function slotCond(h){
   if(continuing&&h.cond<before){h.cmod+=before-h.cond;h.cond=before}
 }
 // 買ったばかりの馬は上り調子から（今の調子に近い上り側の位置に波を合わせる）
-function startRising(h){const k=h.cond>=65?3:h.cond>=45?2:1;h.cph=((k-S.rn)%CPER+CPER)%CPER;h.cmod=h.cond-condWave(h,S.rn);h.cup=0}
+function startRising(h){const k=h.cond>=65?3:h.cond>=45?2:1;h.cph=((k-S.rn)%CPER+CPER)%CPER;h.conditionCycle=CPER;h.cmod=h.cond-condWave(h,S.rn);h.cup=0}
 const condTrend=h=>condWave(h,S.rn+1)-condWave(h,S.rn);
 const toMax=h=>{for(let k=0;k<CPER;k++)if(condWave(h,S.rn+k)===100)return k;return 0};
 const isMax=h=>h.cond>=95;
@@ -2530,9 +2547,8 @@ function applyTrain(h,T){
   if(ps+pt>0)h.recentTraining=Math.min(12,(h.recentTraining||0)+(ps+pt)/2);
   {const dc=(c<0&&pol==='コンディション'?Math.round(c/2):c)+(nm!=='放牧'&&h.cup>0?h.cup:0);h.cup=0;h.cmod=(h.cmod||0)+dc;h.cond=clamp(h.cond+dc,0,100)}   // 上り調子の回は調教で残り半分も上がる
   if(nm==='放牧'){
-    const recoveryPhase=h.cond>=55?2:h.cond>=35?1:0;
-    h.cph=(recoveryPhase-S.rn%CPER+CPER)%CPER;
-    h.cmod=h.cond-condWave(h,S.rn);
+    h.cond=Math.max(65,h.cond);
+    startRising(h);
   }
   if(h.wt!=null)h.wt+=(WT[nm]||0)+R(-1,1);
   if(nm==='馬なり')h.gentleTraining=true;
@@ -3612,6 +3628,7 @@ function boot(d){
     S.horses.forEach(h=>{h.form??=[];h.gi??=[];h.sib??={name:horseName(),earn:0};h.pol??='バランス';h.res??=[0,0,0];h.last??=-9;h.retired??=false;h.iw??=RI(430,500);h.wt??=h.iw;h.coat??=pick(COATS);h.dam??=horseName();h.dsire??=pick(S.sires).name});
     S.horses.forEach(h=>{if(h.owner==='m'&&!h.name.startsWith(S.kan))h.name=kanName()});
     {const num=(v,d)=>Number.isFinite(+v)?+v:d;S.horses.forEach(h=>{h.cs=num(h.cs,50);h.ct=num(h.ct,50);h.spd=num(h.spd,h.cs);h.sta=num(h.sta,h.ct);h.cond=clamp(num(h.cond,50),0,100);h.b=num(h.b,0);h.g=num(h.g,0);h.iw=num(h.iw,470);h.wt=num(h.wt,h.iw);h.earn=num(h.earn,0);h.cmod=num(h.cmod,0)})}
+    S.horses.forEach(h=>migrateConditionWave(h,S.rn));
     if(field&&field.runners&&!field.runners.every(x=>x.pid==null||H(x.pid)))field=null;
     S.entries??=[];S.bets??=[];S.trained??={};
     const calendarMigrated=migrateIbisCalendar()|migrateFujiCalendar();
