@@ -2168,7 +2168,7 @@ function updateRaceAnnouncement(betElapsed,fromTap=false){
   if(betElapsed>10&&(!fromTap||blockedAnnouncement!==field||BET_T-betElapsed<16))return;
   if(!fromTap&&blockedAnnouncement===field)return;
   if(preparedAnnouncement!==field){
-    const path='assets/race_announcements/'+encodeURIComponent(field.race.name)+'.mp3';
+    const path='assets/race_announcements/'+encodeURIComponent(field.race.name)+'.mp3'+(location.protocol==='file:'?'':'?v=pa-echo-2');
     if(!raceAnnouncement){
       raceAnnouncement=new Audio(path,1.2);
       raceAnnouncement.preload='auto';
