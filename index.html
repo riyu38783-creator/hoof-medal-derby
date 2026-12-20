@@ -2270,7 +2270,7 @@ function startRace(){
   };
   const pendingRun=run;
   const isGiGate=field.race.grade==='GI';
-  const intro=new Audio(!localFileAudio?undefined:isGiGate?'assets/確定音源/G1専用_ゲート音.mp3':'assets/確定音源/OPEN・G3・G2共通_ゲート音.mp3');
+  const intro=new Audio(!localFileAudio?undefined:isGiGate?'assets/確定音源/G1専用_ゲート音.mp3':'assets/確定音源/OPEN・G3・G2共通_ゲート音.mp3',.5);
   const loadingStart=performance.now();
   let fallbackTimer, loadingDuration=5, endRequested=false;
   const animateLoading=()=>{
