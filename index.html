@@ -2046,6 +2046,14 @@ const SFX=(()=>{let ac=null,mute=volLevel===0,crowd=null,master=null;
   const trainingPath='assets/確定音源/調教_成功.mp3';
   const trainingClip=location.protocol==='file:'?preload(trainingPath,.3):null;
   let trainingBuffer,trainingLoad,trainingVoice,lastClick=-Infinity,cheerSources=[];
+  // ゲート音は先に読み込んでおく（file: は Audio を使い回し、Web版は AudioBuffer）
+  const gatePaths={g1:'assets/確定音源/G1専用_ゲート音.mp3',other:'assets/確定音源/OPEN・G3・G2共通_ゲート音.mp3'};
+  const gateClips=location.protocol==='file:'?{g1:preload(gatePaths.g1,.5),other:preload(gatePaths.other,.5)}:null;
+  const gateBuffers={};let gateLoad,gateVoice=null;
+  function prepareGateSound(context){
+    if(!context||!localFileAudio||gateClips||gateLoad)return;
+    gateLoad=Promise.all(Object.entries(gatePaths).map(([k,path])=>fetch(path).then(r=>{if(!r.ok)throw new Error('Gate audio unavailable');return r.arrayBuffer()}).then(b=>context.decodeAudioData(b)).then(buf=>{gateBuffers[k]=buf}).catch(()=>{})));
+  }
   const A=()=>{if(mute)return null;if(!ac){try{ac=new (window.AudioContext||window.webkitAudioContext)();master=ac.createGain();master.gain.value=volGain();master.connect(ac.destination)}catch(e){return null}}if(ac.state==='suspended')ac.resume();return ac};
   function prepareTrainingSound(context){
     if(!context||!localFileAudio||trainingClip||trainingLoad)return;
@@ -2079,7 +2087,7 @@ const SFX=(()=>{let ac=null,mute=volLevel===0,crowd=null,master=null;
     },
     get level(){return volLevel},
     setLevel(n){n=clamp(Math.round(n),0,5);const was=mute;volLevel=n;localStorage.setItem('hizume-vol',String(n));localStorage.setItem('hizume-mute',n?'0':'1');if(master&&ac)master.gain.setTargetAtTime(volGain(),ac.currentTime,.02);mediaAudio.updateVolume();if(!n&&!was)this.toggle();else if(n&&was)this.toggle(true)},
-    get mute(){return mute},toggle(keepStore){mute=!mute;if(keepStore!==true){localStorage.setItem('hizume-mute',mute?'1':'0');if(!mute&&volLevel===0){volLevel=3;localStorage.setItem('hizume-vol','3');mediaAudio.updateVolume();if(master&&ac)master.gain.value=volGain()}else if(mute){localStorage.setItem('hizume-vol','0');volLevel=0}}if(trainingClip)trainingClip.muted=mute;if(mute){this.crowdStop();for(const source of cheerSources)source.s.stop();cheerSources=[]}},
+    get mute(){return mute},toggle(keepStore){mute=!mute;if(keepStore!==true){localStorage.setItem('hizume-mute',mute?'1':'0');if(!mute&&volLevel===0){volLevel=3;localStorage.setItem('hizume-vol','3');mediaAudio.updateVolume();if(master&&ac)master.gain.value=volGain()}else if(mute){localStorage.setItem('hizume-vol','0');volLevel=0}}if(trainingClip)trainingClip.muted=mute;if(gateClips){gateClips.g1.muted=mute;gateClips.other.muted=mute}if(mute){gateVoice?.stop();gateVoice=null;this.crowdStop();for(const source of cheerSources)source.s.stop();cheerSources=[]}},
     trainResult(){
       if(mute)return;
       if(trainingClip){
@@ -2099,6 +2107,30 @@ const SFX=(()=>{let ac=null,mute=volLevel===0,crowd=null,master=null;
       voice.onended=()=>{if(trainingVoice===voice)trainingVoice=null;voice.disconnect();gain.disconnect()};
       voice.start();
     },
+    gateIntro(isG1){   // ゲート音を鳴らす。鳴らなくてもゲート入り・発走には影響しない
+      const key=isG1?'g1':'other';
+      if(gateClips){const clip=gateClips[key];clip.pause();clip.currentTime=0;clip.muted=mute;clip.play().catch(()=>{});return {stop(){clip.pause()}}}
+      if(!localFileAudio)return {stop(){}};
+      const t0=performance.now();let voice=null,done=false,retry=0;
+      const tryStart=()=>{
+        if(done||voice||mute)return;
+        const context=A();if(!context)return;
+        prepareGateSound(context);
+        const buffer=gateBuffers[key],offset=(performance.now()-t0)/1000;
+        if(buffer&&offset>=buffer.duration-.5){finish();return}
+        if(!buffer||context.state!=='running'){if(offset<14)retry=setTimeout(tryStart,200);return}
+        gateVoice?.stop();
+        const gain=context.createGain();voice=gateVoice=context.createBufferSource();
+        voice.buffer=buffer;gain.gain.value=.5;voice.connect(gain).connect(master);
+        voice.onended=()=>{if(gateVoice===voice)gateVoice=null;voice.disconnect();gain.disconnect()};
+        voice.start(0,offset);   // 遅れて鳴らせたときは途中から
+        removeEventListener('pointerdown',tryStart,true);
+      };
+      const finish=()=>{done=true;clearTimeout(retry);removeEventListener('pointerdown',tryStart,true)};
+      addEventListener('pointerdown',tryStart,true);   // 音が止められていたら次のタップで鳴らす
+      tryStart();
+      return {stop(){finish();try{voice?.stop()}catch(e){}}};
+    },
     click(){
       if(mute)return;
       const now=performance.now();
@@ -2106,6 +2138,7 @@ const SFX=(()=>{let ac=null,mute=volLevel===0,crowd=null,master=null;
       lastClick=now;
       tone(1450,0,.045,'triangle',.14,780);
       prepareTrainingSound(ac);
+      prepareGateSound(ac);
     },
     medal(){tone(2600,0,.12,'sine',.12);tone(3400,.04,.18,'sine',.09);noise(0,.05,.05,6000,2)},
     beep(last){tone(last?1320:880,0,.12,'square',.07)},
@@ -2183,14 +2216,22 @@ document.addEventListener('click',playBetweenRaceBgm);
 
 let raceAnnouncement,preparedAnnouncement,announcedField,blockedAnnouncement;
 let commentedField,lastRaceComment=0;
+const raceAnnouncementVersion=location.protocol==='file:'?'':'?v=pa-order-4';
 function playRaceComment(){
-  if(!field||field!==announcedField||field===commentedField||S?.phase!=='bet'||document.hidden||SFX.mute||BET_T-elapsed()<8)return;
+  if(!field||field!==announcedField||field===commentedField||S?.phase!=='bet'||document.hidden||SFX.mute)return;
+  const remaining=BET_T-elapsed();
+  if(remaining<3)return;
   commentedField=field;
+  if(remaining<8){
+    raceAnnouncement.src='assets/race_announcements/closing.mp3'+raceAnnouncementVersion;
+    raceAnnouncement.play().catch(()=>{});
+    return;
+  }
   const choices=lastRaceComment?7:8;
   let comment=1+crypto.getRandomValues(new Uint32Array(1))[0]%choices;
   if(lastRaceComment&&comment>=lastRaceComment)comment++;
   lastRaceComment=comment;
-  raceAnnouncement.src='assets/race_announcements/comment-'+comment+'.mp3';
+  raceAnnouncement.src='assets/race_announcements/comment-'+comment+'.mp3'+raceAnnouncementVersion;
   raceAnnouncement.play().catch(()=>{});
 }
 function updateRaceAnnouncement(betElapsed,fromTap=false){
@@ -2198,7 +2239,7 @@ function updateRaceAnnouncement(betElapsed,fromTap=false){
   if(betElapsed>10&&(!fromTap||blockedAnnouncement!==field||BET_T-betElapsed<16))return;
   if(!fromTap&&blockedAnnouncement===field)return;
   if(preparedAnnouncement!==field){
-    const path='assets/race_announcements/'+encodeURIComponent(field.race.name)+'.mp3'+(location.protocol==='file:'?'':'?v=pa-cup-3');
+    const path='assets/race_announcements/'+encodeURIComponent(field.race.name)+'.mp3'+raceAnnouncementVersion;
     if(!raceAnnouncement){
       raceAnnouncement=new Audio(path,1.2);
       raceAnnouncement.preload='auto';
@@ -2301,10 +2342,10 @@ function startRace(){
   };
   const pendingRun=run;
   const isGiGate=field.race.grade==='GI';
-  const intro=new Audio(!localFileAudio?undefined:isGiGate?'assets/確定音源/G1専用_ゲート音.mp3':'assets/確定音源/OPEN・G3・G2共通_ゲート音.mp3');
-  intro.volume=.5;   // ゲート音は半分の音量
+  const gateSound=SFX.gateIntro(isGiGate);
   const loadingStart=performance.now();
-  let fallbackTimer, loadingDuration=5, endRequested=false;
+  const loadingDuration=isGiGate?12.45:5.45;   // ゲート入りの長さは固定（音源の長さ−0.55秒）。音が鳴らない・先に終わっても、ゲート入りが終わってから発走
+  let fallbackTimer;
   const animateLoading=()=>{
     if(run!==pendingRun||!run.gateLoading)return;
     const progress=clamp((performance.now()-loadingStart)/1000/loadingDuration,0,1);
@@ -2318,7 +2359,7 @@ function startRace(){
   const releaseGate=()=>{
     if(run!==pendingRun||S.phase!=='race'||Number.isFinite(run.t0))return;
     clearTimeout(fallbackTimer);
-    intro.pause();
+    gateSound.stop();
     run.gateLoading=null;
     if(geo){const D=field.race.dist,d2=clamp(D/lapOf(D)*SEC_PER_LAP,14,42);if(Math.abs(d2-run.dur)>.01){const q=d2/run.dur;run.T=run.T.map(x=>x*q);run.dur=d2}}   // 画面の1周の長さで所要時間を決め直す
     run.t0=performance.now();
@@ -2327,25 +2368,9 @@ function startRace(){
     SFX.crowdStart();
     run.rq=1;requestAnimationFrame(t=>{if(run===pendingRun){run.rq=0;step(t)}});
   };
-  const finishIntro=()=>{
-    if(endRequested||run!==pendingRun||Number.isFinite(run.t0))return;
-    endRequested=true;
-    clearTimeout(fallbackTimer);
-    fallbackTimer=setTimeout(releaseGate,Math.max(0,loadingDuration*1000+300-(performance.now()-loadingStart)));
-  };
-  intro.addEventListener('loadedmetadata',()=>{
-    if(Number.isFinite(intro.duration))loadingDuration=clamp(intro.duration-.55,3,13);
-  },{once:true});
-  intro.addEventListener('ended',finishIntro,{once:true});
-  intro.addEventListener('error',finishIntro,{once:true});
-  const syncIntroMute=()=>{intro.muted=SFX.mute};
-  syncIntroMute();
-  $('snd').addEventListener('click',syncIntroMute);
-  intro.addEventListener('pause',()=>$('snd').removeEventListener('click',syncIntroMute),{once:true});
-  fallbackTimer=setTimeout(finishIntro,15000);
-  if(localFileAudio)intro.play().catch(finishIntro);else finishIntro();
+  fallbackTimer=setTimeout(releaseGate,loadingDuration*1000+300);
   // rAFが止まる環境でも動くように保険
-  const guard=setInterval(()=>{if(run!==pendingRun||S.phase!=='race'){clearInterval(guard);$('snd').removeEventListener('click',syncIntroMute);return}if(Number.isFinite(run.t0)&&!run.rq&&performance.now()-(run.lastF||0)>120)step(performance.now())},60);
+  const guard=setInterval(()=>{if(run!==pendingRun||S.phase!=='race'){clearInterval(guard);gateSound.stop();return}if(Number.isFinite(run.t0)&&!run.rq&&performance.now()-(run.lastF||0)>120)step(performance.now())},60);
 }
 function showErr(e){try{$('msg').textContent='エラー: '+(e&&e.message||e)}catch(_){}}
 window.addEventListener('error',e=>showErr(e.message));
