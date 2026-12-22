@@ -1150,6 +1150,16 @@ button,[data-hsel]{touch-action:manipulation}
 #menu .special-guide-btn{height:34px;min-height:34px}
 .stage.bet .bmode .special-guide-btn{height:37px;min-height:37px}
 .stage.bet .bmode .commentary-btn[aria-pressed='false']{filter:saturate(.3)}
+/* 出走表の騎手列と、CANCELの下に置くBET枚数ボタン */
+.stage.bet .bcard .rc th.rider{width:12%}
+.stage.bet .bcard .rc td.rider{text-align:center;white-space:nowrap}
+.stage.bet .bcard .rc th:nth-child(8){width:8%}
+.stage.bet .bcard .rc th:nth-child(9){width:15%}
+.stage.bet .bfield>.bbox{overflow:visible}
+.stage.bet .bbox .cancel-stack{position:relative}
+.stage.bet .bbox .cancel-stack>button{width:100%}
+.stage.bet .bbox .cancel-stack>.roul{height:42px}
+.stage.bet .bbox .cancel-stack>[data-act="cancel"]{position:absolute;top:calc(100% + 6px);left:0;height:42px;z-index:1}   /* CANCELはBETの下（ユーザー指定） */
 </style>
 
 
@@ -3235,7 +3245,7 @@ function renderBoard(){
   const fm=f=>(f||[]).slice(-5).map(v=>`<span style="color:${v===1?'#d00':v<=3?'#c60':'#555'}">${Math.min(v,8)}</span>`).join('-')||'<span style="color:#999">初出走</span>';
   const rows=field.runners.map((x,i)=>{const h=rh(x),w=waku(i,n);
     return `<tr class="${x.pid!=null?'mine':''}"><td><span class="gate" style="background:${GATE[w]};color:${GATE_INK[w]}">${i+1}</span></td>
-      <td class="nm">${x.pid!=null?'★':''}${esc(h.name)}</td><td class="sx">${h.sex}${h.age}</td><td class="sx st${STYLES.indexOf(runStyle(h,x.jk))}"><span class="sty" title="${runStyle(h,x.jk)}" aria-label="脚質 ${runStyle(h,x.jk)}"><i class="ar" style="width:${[22,16,10,5][STYLES.indexOf(runStyle(h,x.jk))]??10}px"></i><b>${(runStyle(h,x.jk)||'')[0]||''}</b></span></td><td class="mk">${field.marks[i].map(m=>m||'　').join('')}</td>
+      <td class="nm">${x.pid!=null?'★':''}${esc(h.name)}</td><td class="sx">${h.sex}${h.age}</td><td class="rider" title="${esc(x.jk||'—')}">${esc(x.jk||'—')}</td><td class="sx st${STYLES.indexOf(runStyle(h,x.jk))}"><span class="sty" title="${runStyle(h,x.jk)}" aria-label="脚質 ${runStyle(h,x.jk)}"><i class="ar" style="width:${[22,16,10,5][STYLES.indexOf(runStyle(h,x.jk))]??10}px"></i><b>${(runStyle(h,x.jk)||'')[0]||''}</b></span></td><td class="mk">${field.marks[i].map(m=>m||'　').join('')}</td>
       <td class="fm">${fm(h.form)}</td><td><span class="cb"><i style="width:${clamp(h.cond,3,100)}%"></i></span></td><td class="cm">${field.cmt[i]}</td><td class="num"><b>${field.win[i].toFixed(1)}</b></td></tr>`}).join('');
   const BT=ui.bt==='単複'?'馬連':ui.bt;   // 番号ボタン・三角表で使う券種
   const tri=ty=>{let g='';const pa=(a,b)=>S.bets.filter(x=>x.type===ty&&x.sel[0]===a&&x.sel[1]===b).reduce((s,x)=>s+x.amt,0);
@@ -3262,14 +3272,13 @@ function renderBoard(){
   bd.innerHTML=`<div class="bw">
     <div class="pn binfo"><span class="grade g-${r.grade}">${r.grade}</span>${fieldLbl()}<div class="rn">${esc(r.name)}</div>${img('course_icon','class="ci"')}
       <div>賞金　1着 <b>${r.prize[0]}</b>　2着 <b>${r.prize[1]}</b></div><div>芝${r.dist}m ${courseLabel(r.dir)}${r.cond?' ／ '+r.cond:''}</div><div class="cdb" id="bcd"></div></div>
-    <div class="pn bcard"><table class="rc"><tr><th>番</th><th>馬名</th><th>性齢</th><th>脚質</th><th>予想</th><th>過去戦績</th><th>調子</th><th>コメント</th><th class="num">オッズ</th></tr>${rows}</table></div>
+    <div class="pn bcard"><table class="rc"><tr><th>番</th><th>馬名</th><th>性齢</th><th class="rider">騎手</th><th>脚質</th><th>予想</th><th>過去戦績</th><th>調子</th><th>コメント</th><th class="num">オッズ</th></tr>${rows}</table></div>
     <div class="blow"><div class="bfield">
       <div class="bgrid bstair">${low}</div>
       <div class="pn bctl bwin"><b class="lt">単勝</b><div class="tgrid4">${field.runners.map((_,i)=>cell('単勝',i,field.win[i])).join('')}</div></div>
       <div class="pn bctl bbox"><b class="lt">BOX</b><div class="nums" role="group" aria-label="馬番を選択">${field.runners.map((_,i)=>{const w=waku(i,n);return `<button class="nb ${ui.box.includes(i)?'on':''}" data-box="${i}" style="background:${GATE[w]};color:${GATE_INK[w]}">${i+1}</button>`}).join('')}</div>
-        <div class="bet-actions"><button class="boxbet" data-act="combo" ${cs.length&&cs.length<=200&&S.medals>=cs.length*ui.amt?'':'disabled'}>BOX BET${cs.length?' '+cs.length+'点':''}</button><button data-act="cancel" ${S.bets.length?'':'disabled'}>CANCEL</button></div></div>
-      <div class="pn bctl bamt"><b class="lt">BET枚数</b><button class="roul" data-roul="1" title="タップで枚数切替"><small>BET</small><b>${ui.amt}</b><span class="dots">${[1,3,5,10,30,50,100].map(a=>`<i class="${ui.amt===a?'on':''}"></i>`).join('')}</span></button>
-        <div class="row"><button class="red" data-act="go"${SHARED?' style="display:none"':''}>すぐ発走</button></div></div>
+        <div class="bet-actions"><button class="boxbet" data-act="combo" ${cs.length&&cs.length<=200&&S.medals>=cs.length*ui.amt?'':'disabled'}>BOX BET${cs.length?' '+cs.length+'点':''}</button><div class="cancel-stack"><button data-act="cancel" ${S.bets.length?'':'disabled'}>CANCEL</button><button class="roul" data-roul="1" title="タップで枚数切替"><small>BET</small><b>${ui.amt}</b><span class="dots">${[1,3,5,10,30,50,100].map(a=>`<i class="${ui.amt===a?'on':''}"></i>`).join('')}</span></button></div></div></div>
+      <button class="red" data-act="go"${SHARED?' style="display:none"':''}>すぐ発走</button>
     </div>
       <div class="pn bmode"><button class="mode ik" data-mode="ik">育成</button><button class="mode bk on" data-mode="bk">馬券</button><span class="sp"></span><button class="special-guide-btn commentary-btn" data-act="commentary" aria-pressed="${commentaryEnabled}">${commentaryEnabled?'実況あり':'実況なし'}</button><button class="special-guide-btn" data-act="special-guide">隠しレース</button><button class="gd" data-act="guide">ガイド</button></div></div></div>`;
   updBcd();
